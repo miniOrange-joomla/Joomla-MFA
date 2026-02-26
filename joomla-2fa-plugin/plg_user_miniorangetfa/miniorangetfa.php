@@ -14,6 +14,7 @@ defined('_JEXEC') or die('Restricted access');
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
 jimport('miniorangetfa.utility.miniOrangeUser');
 require_once JPATH_ADMINISTRATOR . '/components/com_miniorange_twofa/helpers/Mo_tfa_utility.php';
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 require_once 'common-elements.php';
 require_once 'messages.php';
 require_once 'miniorange_logic_interface.php';
@@ -349,7 +350,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
             
             if (!empty($allowedRoles)) {
                 // Get all user's groups
-                $db = Factory::getDbo();
+                $db = MoTfaDb::getDb();;
                 $query = $db->getQuery(true)
                     ->select('DISTINCT g.id, g.title')
                     ->from($db->quoteName('#__user_usergroup_map', 'm'))
@@ -508,7 +509,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
         
         if(!is_null($details_of_motfa))
         {
-            $db = Factory::getDbo();
+            $db = MoTfaDb::getDb();;
             $db->setQuery($db->getQuery(true)
                 ->select('mo_rba_device')
                 ->from($db->quoteName('#__miniorange_rba_device'))
@@ -531,7 +532,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
                             }
                            else
                            {
-                                $db = Factory::getDbo();
+                                $db = MoTfaDb::getDb();;
                                 $query = $db->getQuery(true);
                                 $conditions = array(
                                     $db->quoteName('user_id') . ' = ' . $db->quote($tfa_uid)
@@ -656,7 +657,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
             $msg .= "<p>Your registration is complete, and you have opted for the following 2FA method:</p>";
             $msg .= "<p><strong>2FA Method:</strong> {$method}</p>";
 
-            $db = Factory::getDbo();
+            $db = MoTfaDb::getDb();;
             $query = $db->getQuery(true)
                 ->select([
                     'email_method',
@@ -726,7 +727,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
             } 
             else 
             {  
-                $db = Factory::getDbo();
+                $db = MoTfaDb::getDb();;
                 $query = $db->getQuery(true)
                     ->select($db->quoteName('id'))
                     ->from($db->quoteName('#__users'))
@@ -786,7 +787,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
         Log::add('From: ' . $from, Log::INFO, 'tfa');
         Log::add('Recipient Email: ' . $to, Log::INFO, 'tfa');
     
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true)
                     ->select('*')
                     ->from($db->quoteName('#__miniorange_email_settings'))
@@ -876,7 +877,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
             Log::add("User ID found: {$userId}", Log::INFO, 'user');
     
             try {
-                $db = Factory::getDbo();
+                $db = MoTfaDb::getDb();;
                 $query = $db->getQuery(true)
                     ->delete($db->quoteName('#__miniorange_tfa_users'))
                     ->where($db->quoteName('id') . ' = ' . $db->quote($userId));

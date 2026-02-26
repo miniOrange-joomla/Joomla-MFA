@@ -1,3 +1,26 @@
+function setClientTimezoneFields(form) {
+    var tzName = '';
+    try {
+        tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch (e) {
+        tzName = '';
+    }
+    var offsetMinutes = new Date().getTimezoneOffset();
+    var formEl = form && form.nodeName === 'FORM' ? form : null;
+    if (formEl) {
+        var tzInput = formEl.querySelector('input[name="moClientTimezone"]');
+        var offsetInput = formEl.querySelector('input[name="moClientTimezoneOffset"]');
+        if (tzInput) tzInput.value = tzName;
+        if (offsetInput) offsetInput.value = String(offsetMinutes);
+    } else {
+        var tzEl = document.getElementById('moClientTimezone');
+        var offsetEl = document.getElementById('moClientTimezoneOffset');
+        if (tzEl) tzEl.value = tzName;
+        if (offsetEl) offsetEl.value = String(offsetMinutes);
+    }
+}
+
+
 function mo_show_tab(tab_id)
 {
 
@@ -36,7 +59,9 @@ jQuery(document).on('change', '#enable_2fa_backup_method', function enable_backu
 
 });
 jQuery(document).ready(function () {
-
+  if (typeof moIdpPopulateCountryCodeSelect === 'function') {
+    moIdpPopulateCountryCodeSelect('mo_support_country_code', '1');
+  }
   enable_tfa_change();
   var methods_checkbox = document.getElementsByClassName('methods_checkbox');
   var enable_2fa_users = document.getElementById('enable_2fa_users');

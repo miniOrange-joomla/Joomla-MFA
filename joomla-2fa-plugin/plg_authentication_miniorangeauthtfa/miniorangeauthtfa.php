@@ -16,6 +16,7 @@ use Joomla\CMS\Authentication\Authentication;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Log\Log;
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 $app = Factory::getApplication();
 $lang = $app->getLanguage();
@@ -110,7 +111,7 @@ class plgauthenticationminiorangeauthtfa extends CMSPlugin
         $settings = commonUtilitiesTfa::getTfaSettings();
         $enable_otp_login = isset($settings['enable_tfa_passwordless_login']) ? (int)$settings['enable_tfa_passwordless_login'] : 0;
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true)
             ->select($db->quoteName('active_method'))
             ->from($db->quoteName('#__miniorange_tfa_users'))

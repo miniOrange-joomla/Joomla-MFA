@@ -18,6 +18,7 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Input\Input;
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 HTMLHelper::_('jquery.framework');
 Log::addLogger(
@@ -33,7 +34,7 @@ function handlePasswordlessLoginValidation() {
     $app = Factory::getApplication();
     $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
     $session = Factory::getSession();
-    $db = Factory::getDbo();
+    $db = MoTfaDb::getDb();;
     $username = $session->get('tfa_username');
     
     // Clear session data if starting a new login attempt

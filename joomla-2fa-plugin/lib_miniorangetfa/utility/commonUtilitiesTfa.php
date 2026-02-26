@@ -16,6 +16,7 @@ use Joomla\CMS\Version;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Router\Route;
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 Log::addLogger(
 	array(
@@ -54,7 +55,7 @@ class commonUtilitiesTfa
 
     public static function __getDBValuesUsingColumns($col1_Name, $tableName,$condition=TRUE,$method="loadResult")
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select($col1_Name);
         $query->from($db->quoteName($tableName));
@@ -94,7 +95,7 @@ class commonUtilitiesTfa
 
     public static function __getDBProfileValues($uid,$profile_key)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 
         $query = $db->getQuery(true);
 
@@ -139,7 +140,7 @@ class commonUtilitiesTfa
 
     public static function _genericGetDBValues($table)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select(array('*'));
         $query->from($db->quoteName($table));
@@ -177,7 +178,7 @@ class commonUtilitiesTfa
 
     public static function __genDBUpdate($db_table, $db_coloums)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
 
         foreach ($db_coloums as $key => $value) {
@@ -192,7 +193,7 @@ class commonUtilitiesTfa
     public static function _update_lid($val)
     {
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
 
         $fields = array(
@@ -374,7 +375,7 @@ class commonUtilitiesTfa
     }
     public static function check_active_tfa_method($email)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db
             ->getQuery(true)
             ->select('status_of_motfa')
@@ -386,7 +387,7 @@ class commonUtilitiesTfa
     }
 
     public static function get_user_details($id){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db
             ->getQuery(true)
             ->select('email')
@@ -415,7 +416,7 @@ class commonUtilitiesTfa
     }
 
     public static function delete_user_from_joomla_database($email){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $conditions = array(
             $db->quoteName('email') . ' = ' . $db->quote($email)
@@ -426,7 +427,7 @@ class commonUtilitiesTfa
         return $db->execute();
     }
     public static function delete_rba_settings_from_database($user_id){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $conditions = array(
             $db->quoteName('user_id') . ' = ' . $db->quote($user_id)
@@ -454,7 +455,7 @@ class commonUtilitiesTfa
 
     public static function GetPluginVersion()
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $dbQuery = $db->getQuery(true)
             ->select('manifest_cache')
             ->from($db->quoteName('#__extensions'))
@@ -506,7 +507,7 @@ class commonUtilitiesTfa
 
         foreach ($arr as $key)
         {
-            $db = Factory::getDbo();
+            $db = MoTfaDb::getDb();;
             $query = $db->getQuery(true);
             $query->select('enabled');
             $query->from('#__extensions');
@@ -592,7 +593,7 @@ class commonUtilitiesTfa
 
     public static function getMoTfaSettings()
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName('#__miniorange_tfa_settings'));
@@ -603,7 +604,7 @@ class commonUtilitiesTfa
 
     public static function get_user_from_joomla($username)
     {
-        $db = Factory::getDBO();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true)
                     ->select('id')
                     ->from('#__users')
@@ -620,7 +621,7 @@ class commonUtilitiesTfa
 	}
 
 	public static function loadGroups(){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
         $db->setQuery($db->getQuery(true)
             ->select('*')
             ->from("#__usergroups")
@@ -638,7 +639,7 @@ class commonUtilitiesTfa
 	}
 
 	public static function isValidUid($id){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db
     		->getQuery(true)
     		->select('*')
@@ -693,7 +694,7 @@ class commonUtilitiesTfa
 	} 
 
 	public static function getCustomerDetails(){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db
     		->getQuery(true)
     		->select('*')
@@ -708,7 +709,7 @@ class commonUtilitiesTfa
   
         if(!isset($response->licensePlan))
             return;
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db->getQuery(true);
         if($email!=NULL && $email == "demo2fauser1@xecurify.com")
         {
@@ -750,7 +751,7 @@ class commonUtilitiesTfa
 	}
  
 	public static function getMoTfaUserDetails($id){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db
     		->getQuery(true)
     		->select('*')
@@ -761,7 +762,7 @@ class commonUtilitiesTfa
 		return $row;
 	}
     public static function checkMoTfaUserDetails(){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db
     		->getQuery(true)
     		->select('*')
@@ -772,7 +773,7 @@ class commonUtilitiesTfa
 	}
 
     public static function checkMoTfaUsers(){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 		$query = $db
     		->getQuery(true)
     		->select($db->quoteName('id'))
@@ -798,7 +799,7 @@ class commonUtilitiesTfa
      
         $groups= self::loadGroups();
 		// Get a db connection.
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 
 		// Create a new query object.
 		$query = $db->getQuery(true);
@@ -821,7 +822,7 @@ class commonUtilitiesTfa
 	}
 
 	public static function updateMoTfaUser($id,$username,$email,$phone=''){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -854,7 +855,7 @@ class commonUtilitiesTfa
 	}
 
 	static function saveCustomerDetailsAfterLogin($email,$password,$phone,$id, $apiKey, $token,$appSecret,$jid) {
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -896,7 +897,7 @@ class commonUtilitiesTfa
         
         $user_role = self::__getDBValuesUsingColumns('title', '#__usergroups',array('id' => $user_id,),$method="loadResult");
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
 
         $fields = array(
@@ -915,7 +916,7 @@ class commonUtilitiesTfa
     }
 
 	public static function updateOptionOfUser($id,$columnName,$value){
-		$db = Factory::getDbo(); 
+		$db = MoTfaDb::getDb();; 
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -967,7 +968,7 @@ class commonUtilitiesTfa
 			if(array_search($method, explode(';',$methods))===FALSE)
 			$methods=$methods.';'.$method;
 		}
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -984,7 +985,7 @@ class commonUtilitiesTfa
 	}
 
 	public static function getKbaQuestions(){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db->getQuery(true);
 		$query->select($db->quoteName(array('tfa_kba_set1', 'tfa_kba_set2')));
 		$query->from($db->quoteName('#__miniorange_tfa_settings'));
@@ -1015,7 +1016,7 @@ class commonUtilitiesTfa
 	}
 
 	public static function getTfaSettings(){
-		$db = Factory::getDbo();
+		$db = MoTfaDb::getDb();;
 		$query = $db
     		->getQuery(true)
     		->select('*')
@@ -1247,7 +1248,7 @@ class commonUtilitiesTfa
 
     public static function _get_all_login_attempts_count()
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('COUNT(*)');
         $query->from($db->quoteName('#__miniorange_tfa_users'));
@@ -1257,7 +1258,7 @@ class commonUtilitiesTfa
 
     public static function _get_login_transaction_reports()
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName('#__miniorange_tfa_users'));
@@ -1267,7 +1268,7 @@ class commonUtilitiesTfa
 
     public static function _get_login_attempts_count($low_id, $upper_id,$order="down")
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $temp = array();
         $query = $db->getQuery(true);
         $query->select('*');
@@ -1281,7 +1282,7 @@ class commonUtilitiesTfa
 
     public static function __getDBValuesWOArray($table)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName($table));
@@ -1426,7 +1427,7 @@ class commonUtilitiesTfa
     public static function get_userid_from_username($username)
     {
         //Check if username exist in database
-        $db = Factory::getDBO();
+        $db = MoTfaDb::getDb();;
 
         $query = $db->getQuery(true)
             ->select('id')
@@ -1441,7 +1442,7 @@ class commonUtilitiesTfa
     public static function get_userid_from_email($email)
     {
         //Check if email exist in database
-        $db = Factory::getDBO();
+        $db = MoTfaDb::getDb();;
 
         $query = $db->getQuery(true)
             ->select('id')
@@ -1497,7 +1498,7 @@ class commonUtilitiesTfa
     }
 
     public static function add_otp_transaction($method, $user_email, $user_phone_number, $otp_sent, $otp_verified, $timestamp) {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         
         $tableName = $db->quoteName('#__miniorange_otp_transactions_report'); // Replace with correct table name
@@ -1562,7 +1563,7 @@ class commonUtilitiesTfa
         $country_code = explode(';', $country_code);
         $country_code = serialize($country_code);
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $fields = array(
             $db->quoteName('mo_block_country_code') . ' = ' . $db->quote($country_code),
@@ -1590,7 +1591,7 @@ class commonUtilitiesTfa
         $invalid_email   = trim($invalid_email);
         $blocked_message = trim($blocked_message);
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 
         $query = $db->getQuery(true);
         // Fields to update.
@@ -1627,7 +1628,7 @@ class commonUtilitiesTfa
         $invalid_format = trim($invalid_format);
         $phone_blocked = trim($phone_blocked);
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 
         $query = $db->getQuery(true);
         // Fields to update.
@@ -1654,7 +1655,7 @@ class commonUtilitiesTfa
     {
         $invalid_otp = isset($post['mo_custom_invalid_otp_message']) ? $post['mo_custom_invalid_otp_message'] : '';
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $fields = array(
             $db->quoteName('mo_custom_invalid_otp_message') . ' = ' . $db->quote($invalid_otp),
@@ -1668,7 +1669,7 @@ class commonUtilitiesTfa
     }
 
     public static function _get_all_otp_transaction_count(){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('COUNT(*)');
         $query->from($db->quoteName('#__miniorange_otp_transactions_report'));
@@ -1679,7 +1680,7 @@ class commonUtilitiesTfa
 
     public static function _get_otp_transaction_reports_val()
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName('#__miniorange_otp_transactions_report'));
@@ -1710,7 +1711,7 @@ class commonUtilitiesTfa
 
     public static function _get_otp_transaction_report_download()
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName('#__miniorange_otp_transactions_report'));
@@ -1721,7 +1722,7 @@ class commonUtilitiesTfa
 
     public static function _get_otp_transaction_report($limit, $offset, $order="down")
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $temp = array();
         $query = $db->getQuery(true);
         $query->select('*');
@@ -1734,7 +1735,7 @@ class commonUtilitiesTfa
         return $temp;
     }
     public static function get_user_details_by_username($username) {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true)
             ->select('email')
             ->from($db->quoteName('#__users'))

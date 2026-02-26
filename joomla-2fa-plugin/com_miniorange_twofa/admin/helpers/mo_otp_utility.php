@@ -10,6 +10,7 @@
 defined('_JEXEC') or die('Restricted access');
 use Joomla\CMS\Factory;
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 class MoOtpUtility
 {
@@ -99,7 +100,7 @@ class MoOtpUtility
     public static function updateLicenseDetails($sample){
         if(!isset($sample->licensePlan))
             return;
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         // Fields to update.
         $fields = array(
@@ -126,7 +127,7 @@ class MoOtpUtility
 
     public static function exportData($tableNames)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $jsonData = [];
 
         if (empty($tableNames)) {

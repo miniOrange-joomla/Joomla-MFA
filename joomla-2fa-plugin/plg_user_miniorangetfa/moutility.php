@@ -11,6 +11,7 @@
 defined( '_JEXEC' ) or die( 'Restricted access' );
 use Joomla\CMS\Factory;
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 class MoUtility
 {
@@ -171,7 +172,7 @@ class MoUtility
 
 	public static function updateUsernameToSessionId($userID, $username, $sessionId)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $fields = array(
             $db->quoteName('username') . ' = ' . $db->quote($username),

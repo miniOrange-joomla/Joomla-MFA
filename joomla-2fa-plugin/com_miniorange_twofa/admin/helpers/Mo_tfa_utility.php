@@ -15,6 +15,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 class Mo_tfa_utilities{
 
@@ -1415,7 +1416,7 @@ class Mo_tfa_utilities{
     }
     public static function GetPluginVersion()
     {
-        $db        = Factory::getDbo();
+        $db        = MoTfaDb::getDb();
         $dbQuery   = $db->getQuery(true)
         ->select('manifest_cache')
         ->from($db->quoteName('#__extensions'))
@@ -1433,7 +1434,7 @@ class Mo_tfa_utilities{
 
     public static function getSettings() {
         // Get the database object
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         
         // Build the query to fetch the settings from the database
         $query = $db->getQuery(true)
@@ -1461,7 +1462,9 @@ class Mo_tfa_utilities{
                 </table>
                 <hr>
                 <p class="mo_tfa_SupportForm_heading"><?php echo Text::_('COM_MINIORANGE_NEED_HELP');?></p>
-                <form name="f" class="mo_tfa_SupportForm" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&tab-panel=setup_two_factor&task=setup_two_factor.support'); ?>">
+                <form name="f" class="mo_tfa_SupportForm" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&tab-panel=setup_two_factor&task=setup_two_factor.support'); ?>" onsubmit="setClientTimezoneFields(this); return true;">
+                    <input type="hidden" name="moClientTimezone" value="">
+                    <input type="hidden" name="moClientTimezoneOffset" value="">
                     <table style="width:90%;"><tr>
                             <tr>
                                 <td><strong><?php echo Text::_('COM_MINIORANGE_EMAIL');?><span style="color:#FF0000;">*</span>&nbsp;</strong></td>
@@ -1786,7 +1789,7 @@ class Mo_tfa_utilities{
 
     public static function exportData($tableNames)
     {
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $jsonData = [];
 
         if (empty($tableNames)) {
@@ -1871,7 +1874,7 @@ class Mo_tfa_utilities{
     }
     public static function generic_update_query($database_name, $updatefieldsarray){
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 
         $query = $db->getQuery(true);
         foreach ($updatefieldsarray as $key => $value)
@@ -1883,7 +1886,7 @@ class Mo_tfa_utilities{
         $db->execute();
     }
       public function _load_db_values($table){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName($table));
@@ -1893,7 +1896,7 @@ class Mo_tfa_utilities{
         return $default_config;
     }
     public static function loadDBValues($table, $load_by, $col_name = '*', $id_name = 'id', $id_value = 1){
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
 
         $query->select($col_name);

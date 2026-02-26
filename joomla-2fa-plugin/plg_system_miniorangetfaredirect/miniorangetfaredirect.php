@@ -26,6 +26,7 @@ use Joomla\CMS\Installer\Installer;
 
 
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 require_once JPATH_ADMINISTRATOR . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'Mo_tfa_utility.php';
 
 Log::addLogger(
@@ -361,7 +362,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                 
                 if (!empty($allowedRoles)) {
                     // Get all user's groups
-                    $db = Factory::getDbo();
+                    $db = MoTfaDb::getDb();;
                     $query = $db->getQuery(true)
                         ->select('DISTINCT g.id, g.title')
                         ->from($db->quoteName('#__user_usergroup_map', 'm'))
@@ -470,7 +471,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
         if (isset($post['mojsp_feedback']) || isset($post['mojspfree_skip_feedback'])) {
             Log::add('Feedback form action detected: ' . (isset($post['mojsp_feedback']) ? 'submit' : 'skip'), Log::INFO, 'tfa_uninstall');
             $tab = 0;
-            $tables = Factory::getDbo()->getTableList();
+            $tables = MoTfaDb::getDb()->getTableList();
             foreach ($tables as $table) {
                 if (strpos($table, "miniorange_tfa_customer_details") !== FALSE)
                     $tab = $table;
@@ -483,7 +484,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                 $feedback_email = isset($post['feedback_email'])? $post['feedback_email']:'';
 
                 // Update fid in database to prevent showing form again
-                $db = Factory::getDbo();
+                $db = MoTfaDb::getDb();;
                 $query = $db->getQuery(true);
                 $query->update($db->quoteName('#__miniorange_tfa_customer_details'))
                     ->set($db->quoteName('fid') . ' = 1')
@@ -524,9 +525,10 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 
                 require_once JPATH_SITE . DIRECTORY_SEPARATOR . 'libraries' . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Installer' . DIRECTORY_SEPARATOR . 'Installer.php';
                 $installer = new Installer();
-                $installer->setDatabase(Factory::getDbo());
-
-
+                // setDatabase() exists only in Joomla 4+; Joomla 3 uses application DBO
+                if (method_exists($installer, 'setDatabase')) {
+                    $installer->setDatabase(MoTfaDb::getDb());
+                }
                 if (isset($post['result']) && is_array($post['result'])) {
                     Log::add('Starting uninstallation of extensions: ' . print_r($post['result'], true), Log::INFO, 'tfa_uninstall');
                     foreach ($post['result'] as $fbkey) {
@@ -704,7 +706,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
         $post  = ($input && $input->post) ? $input->post->getArray() : [];
         Log::add('[UNINSTALL ORDER] Starting uninstall for ID: ' . $id, Log::INFO, 'tfa_uninstall');
         
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 
         // Check for TFA table
         $tables = $db->getTableList();
@@ -736,7 +738,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
         Log::add('POST data: ' . print_r($post, true), Log::INFO, 'tfa_uninstall');
         
         
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
 
         // Check for TFA table
         $tables = $db->getTableList();
@@ -853,7 +855,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                             "Not able to Configure",
                             "I found a better plugin",
                             "It is a temporary deactivation",
-                            "The plugin did not working",
+                            "The plugin is not working",
                             "Other Reasons:"
                         );
                         foreach ($deactivate_reasons as $reason) { ?>
@@ -909,7 +911,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                         'Does not have the features I am looking for?': 'Let us know what feature are you looking for',
                         'Not able to Configure': 'Not able to Configure? let us know so that we can improve the interface.',
                         'I found a better plugin': 'Can you please name that plugin which one you feel better?',
-                        'The plugin did not working': 'Can you please let us know which plugin part you find not working?',
+                        'The plugin is not working': 'Can you please let us know which plugin part you find not working?',
                         'Other Reasons:': 'Can you let us know the reason for deactivation?'
                     };
                     

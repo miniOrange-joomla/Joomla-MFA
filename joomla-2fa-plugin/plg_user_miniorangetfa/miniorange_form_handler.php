@@ -24,6 +24,7 @@ Log::addLogger(
 	),
 	Log::ALL
 );
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 require_once 'miniorangetfa.php';
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
 
@@ -228,7 +229,7 @@ function _handle_success_validated($user_login, $user_email, $password, $phone_n
             addUserToJoomla($username, $name,$email, $password, '2', true);
         }
 
-        $db = Factory::getDbo();
+        $db = MoTfaDb::getDb();;
         $query = $db->getQuery(true);
         $fields = array(
             $db->quoteName('profile_value') . ' = ' . $db->quote($phone_number),

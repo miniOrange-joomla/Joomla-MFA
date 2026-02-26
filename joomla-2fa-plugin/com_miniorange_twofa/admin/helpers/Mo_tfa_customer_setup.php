@@ -104,7 +104,29 @@ class Mo_tfa_Customer{
         $jVersion        = new Version;
         $jCmsVersion     = $jVersion->getShortVersion();
         $moPluginVersion = Mo_tfa_utilities::GetPluginVersion();
-        $query           = '[Joomla '.$jCmsVersion. ' 2FA Plugin | '.$moPluginVersion.' | PHP '.$phpVersion.'] ' . $os_version.'] '. $query;
+        $tzName = '';
+        $tzOffset = '';
+        $app = Factory::getApplication();
+        $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
+        if ($input) {
+            $tzName = $input->getString('moClientTimezone', '');
+            $tzOffset = $input->getString('moClientTimezoneOffset', '');
+        }
+        if ($tzName !== '' || $tzOffset !== '') {
+            $tzStr = $tzName;
+            if ($tzOffset !== '') {
+                $offsetMins = (int) $tzOffset; // minutes behind UTC from JS getTimezoneOffset()
+                $offsetMins = -$offsetMins;    // convert to UTC offset: ahead = positive
+                $offsetHours = (int) floor($offsetMins / 60);
+                $offsetMinsRem = (int) abs($offsetMins % 60);
+                $sign = $offsetMins >= 0 ? '+' : '-';
+                $tzStr .= ' (UTC' . $sign . sprintf('%02d:%02d', abs($offsetHours), $offsetMinsRem) . ')';
+            }
+            $timezoneStr = trim($tzStr) !== '' ? $tzStr : 'Unknown';
+        } else {
+            $timezoneStr = Factory::getConfig()->get('offset', date_default_timezone_get() ?: 'UTC');
+        }
+        $query           = '[Joomla '.$jCmsVersion. ' 2FA Plugin | '.$moPluginVersion.' | PHP '.$phpVersion.'] '  . ' | timezone: ' . $timezoneStr. ' | '. $query;
         
         $fields = array(
             'firstName'         => $current_user->username,

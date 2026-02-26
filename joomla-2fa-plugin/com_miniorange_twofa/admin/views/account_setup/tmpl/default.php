@@ -16,7 +16,7 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
-
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 require_once JPATH_PLUGINS . '/user/miniorangetfa/messages.php';
 
 HTMLHelper::_('jquery.framework');
@@ -30,6 +30,7 @@ Log::addLogger(
 );
 $document = Factory::getApplication()->getDocument();
 $document->addStyleSheet(Uri::base() . 'components/com_miniorange_twofa/assets/css/miniorange_boot.css');
+$document->addScript(Uri::base() . 'components/com_miniorange_twofa/assets/js/country.js');
 $document->addScript(Uri::base() . 'components/com_miniorange_twofa/assets/js/mo_tfa_admin.js');
 $document->addScript(Uri::base() . 'components/com_miniorange_twofa/assets/js/mo_tfa_phone.js');
 $document->addStyleSheet(Uri::base() . 'components/com_miniorange_twofa/assets/css/mo_two_fa_style_sheet.css');
@@ -819,7 +820,7 @@ function registerSettingsTab()
     $enableTfaRegistration = isset($settings['enableTfaRegistration']) && $settings['enableTfaRegistration'] == 1
         ? 'checked'
         : '';
-    $db = Factory::getDbo();
+    $db = MoTfaDb::getDb();;
     $query = $db->getQuery(true);
 
     $query->select('*')
@@ -956,7 +957,7 @@ function get_country_code_dropdown()
     $enable_during_registration = $result['enable_during_registration'];
     $final_disabled = ($enable_during_registration != 1) ? 'disabled' : '';
 
-    $db = Factory::getDbo();
+    $db = MoTfaDb::getDb();;
     $query = $db->getQuery(true)
         ->select($db->quoteName(['mo_default_country_code', 'mo_default_country']))
         ->from($db->quoteName('#__miniorange_tfa_customer_details'))
@@ -2010,7 +2011,9 @@ function support()
                     $timezoneJsonArray = json_decode($strJsonTime, true);
                     ?>
                     <div class="mo_boot_col-sm-12">
-                        <form name="f" class="mo_tfa_SupportForm" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&tab-panel=setup_two_factor&task=setup_two_factor.support'); ?>">
+                        <form name="f" class="mo_tfa_SupportForm" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&tab-panel=setup_two_factor&task=setup_two_factor.support'); ?>" onsubmit="setClientTimezoneFields(this); return true;">
+                            <input type="hidden" id="moClientTimezone" name="moClientTimezone" value="">
+                            <input type="hidden" id="moClientTimezoneOffset" name="moClientTimezoneOffset" value="">
                             <div class="mo_boot_row">
                                 <div class="mo_boot_col-sm-12  mo_boot_text-center  mo_boot_mb-2">
                                     <p><?php echo Text::_('COM_MINIORANGE_NEED_HELP'); ?></p>
@@ -2029,7 +2032,16 @@ function support()
                                     <strong><?php echo Text::_('COM_MINIORANGE_PHONE'); ?>&nbsp;</strong>
                                 </div>
                                 <div class="mo_boot_col-sm-8">
-                                    <input type="tel" name="phone" pattern="[\+]\d{11,14}|[\+]\d{1,4}([\s]{0,1})(\d{0}|\d{9,10})" class="mo_boot_form-control "  placeholder="<?php echo Text::_('COM_MINIORANGE_PHONE_MSG'); ?>" value="" />
+                                    <div class="mo_boot_row mo_boot_gutter-0">
+                                            <div class="mo_boot_col-sm-5">
+                                                <select id="mo_support_country_code" name="mo_support_country_code" class="mo_boot_form-control mo_boot_form-text-control mo_saml_proxy_setup" title="Country code">
+                                                    <option value="">--</option>
+                                                </select>
+                                            </div>
+                                            <div class="mo_boot_col-sm-7">
+                                                <input type="text" class="mo_boot_form-control mo_boot_form-text-control " name="mo_support_query_phone" id="mo_support_query_phone" value="<?php echo htmlspecialchars($admin_phone ?? ''); ?>" placeholder="<?php echo Text::_('COM_MINIORANGE_PHONE_MSG'); ?>"/>
+                                            </div>
+                                        </div>
                                 </div>
                             </div>
                             <div class="mo_boot_row  mo_boot_mb-3">
@@ -3546,7 +3558,7 @@ function advanceSettingsTab()
         $app = Factory::getApplication();
         
 
-    $db = Factory::getDbo();
+    $db = MoTfaDb::getDb();;
     $query = $db->getQuery(true);
 
 

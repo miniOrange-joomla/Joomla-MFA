@@ -3,6 +3,7 @@
 defined('_JEXEC') or die('Restricted access');
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseInterface;
 /**
  * @package     Joomla.User	
  * @subpackage  plg_user_miniorangetfa
@@ -23,8 +24,9 @@ class plgUserMiniorangetfainstallerScript
      */
     public function install($parent)
     {
-
-        $db  = Factory::getDbo();
+        $db = method_exists(Factory::class, 'getContainer')
+        ? Factory::getContainer()->get(DatabaseInterface::class)
+        : Factory::getDbo();
         $query = $db->getQuery(true);
         $query->update('#__extensions');
         $query->set($db->quoteName('enabled') . ' = 1');

@@ -17,6 +17,8 @@ Use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\Input\Input;
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
+
 Log::addLogger(
 	array(
 		 'text_file' => 'tfa_site_logs.php',
@@ -745,7 +747,7 @@ class miniorange_twofaControllerminiorange_inline extends FormController
             Log::add('Enabled remeber device for user ID: ' . $userId, Log::INFO, 'TFA');
             if($response->status == 'SUCCESS'){
                 Log::add('Device validation successful for user ID: ' . $userId, Log::INFO, 'TFA');
-                $db = Factory::getDbo();
+                $db = MoTfaDb::getDb();;
                 $query = $db->getQuery(true);
 
                 $columns = array('user_id', 'mo_rba_device');

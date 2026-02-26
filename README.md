@@ -22,6 +22,33 @@ Simplify security. Secure your Joomla site with the **miniOrange Multi-Factor Au
 
 ---
 
+## Installation
+
+Download the latest installable package:
+
+**[Download Joomla MFA Plugin Latest Version](https://prod-marketing-site.s3.amazonaws.com/plugins/joomla/joomla-2fa-plugin.zip)**
+
+OR
+
+Go to **Releases → joomla-2fa-plugin.zip**
+
+---
+
+## Quick Setup:
+1. Login to Joomla Administrator  
+   `https://your-site.com/administrator`   
+
+2. Go to **Extensions → Manage → Install**
+
+3. Upload the zip – ***joomla-2fa-plugin.zip***  
+   OR search for the **MFA Plugin** and install it.
+
+4. Once installation is successful, click ***Get Started***
+
+5. Configure the plugin using the **[Setup Guide](https://plugins.miniorange.com/joomla-sso-ldap-mfa-solutions?section=mfa)**
+
+---
+
 ## Core Features
 
 ### Comprehensive Joomla MFA & TFA Support
