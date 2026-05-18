@@ -820,7 +820,7 @@ function registerSettingsTab()
     $enableTfaRegistration = isset($settings['enableTfaRegistration']) && $settings['enableTfaRegistration'] == 1
         ? 'checked'
         : '';
-    $db = MoTfaDb::getDb();;
+    $db = MoTfaDb::getDb();
     $query = $db->getQuery(true);
 
     $query->select('*')
@@ -957,7 +957,7 @@ function get_country_code_dropdown()
     $enable_during_registration = $result['enable_during_registration'];
     $final_disabled = ($enable_during_registration != 1) ? 'disabled' : '';
 
-    $db = MoTfaDb::getDb();;
+    $db = MoTfaDb::getDb();
     $query = $db->getQuery(true)
         ->select($db->quoteName(['mo_default_country_code', 'mo_default_country']))
         ->from($db->quoteName('#__miniorange_tfa_customer_details'))
@@ -3558,7 +3558,7 @@ function advanceSettingsTab()
         $app = Factory::getApplication();
         
 
-    $db = MoTfaDb::getDb();;
+    $db = MoTfaDb::getDb();
     $query = $db->getQuery(true);
 
 

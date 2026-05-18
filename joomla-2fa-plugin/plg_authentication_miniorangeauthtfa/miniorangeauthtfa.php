@@ -111,7 +111,7 @@ class plgauthenticationminiorangeauthtfa extends CMSPlugin
         $settings = commonUtilitiesTfa::getTfaSettings();
         $enable_otp_login = isset($settings['enable_tfa_passwordless_login']) ? (int)$settings['enable_tfa_passwordless_login'] : 0;
 
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true)
             ->select($db->quoteName('active_method'))
             ->from($db->quoteName('#__miniorange_tfa_users'))

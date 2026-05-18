@@ -51,16 +51,17 @@ class Mo_tfa_Customer{
         return $api->make_curl_call($url,$fields);
     }
 
-    public static function submit_feedback_form($email,$phone,$query)
+    public static function submit_feedback_form($email,$phone,$query,$feedbackEmail = '')
     {
         if(!Mo_tfa_utilities::is_curl_installed()) {
             return json_encode(array("statusCode"=>'ERROR','error'=>Text::_("COM_MINIORANGE_SETUP2FA_CURL_ERROR1")));
         }
         $url =  commonUtilitiesTfa::getApiUrls()['feedback'];
         
-        $subject            = "MiniOrange Joomla Feedback for TFA Plugin";
+        $subjectEmail       = !empty($feedbackEmail) ? $feedbackEmail : $email;
+        $subject            = "MiniOrange Joomla MFA Free Feedback - " . $subjectEmail;
 
-        $query1 =" MiniOrange Joomla 2FA ";
+        $query1 =" MiniOrange Joomla MFA Free ";
 
         $fromEmail = $email;
         $moPluginVersion = commonUtilitiesTfa::GetPluginVersion();
@@ -126,7 +127,7 @@ class Mo_tfa_Customer{
         } else {
             $timezoneStr = Factory::getConfig()->get('offset', date_default_timezone_get() ?: 'UTC');
         }
-        $query           = '[Joomla '.$jCmsVersion. ' 2FA Plugin | '.$moPluginVersion.' | PHP '.$phpVersion.'] '  . ' | timezone: ' . $timezoneStr. ' | '. $query;
+        $query           = '[Joomla MFA Free Plugin '.$jCmsVersion. ' | '.$moPluginVersion.' | PHP '.$phpVersion.'] '  . ' | timezone: ' . $timezoneStr. ' | '. $query;
         
         $fields = array(
             'firstName'         => $current_user->username,
@@ -147,9 +148,9 @@ class Mo_tfa_Customer{
         }
         $hostname = Mo_tfa_utilities::getHostname();
           $url =  $hostname .'/moas/api/notify/send';
-        $customerKeys= commonUtilitiesTfa::getCustomerKeys(false);
+        $customerKeys= commonUtilitiesTfa::getCustomerKeys(true);
         $customerKey = $customerKeys['customer_key'];
-        $subject = "MiniOrange Two Factor Authentication - Demo / Trial Request";
+        $subject = "MiniOrange Joomla MFA Request for Trial";
         $content='<div>Hello, 
                   <strong><br><br>Company :</strong><a href="'.$_SERVER['SERVER_NAME'].'" target="_blank" >'.$_SERVER['SERVER_NAME'].'</a>
                   <strong><br><br>Email :</strong><a href="mailto:'.$email.'" target="_blank">'.$email.'</a>
@@ -170,7 +171,7 @@ class Mo_tfa_Customer{
             ),
         );
         $api = new MoTfa_api();
-        $http_header_array = $api->get_http_header_array();
+        $http_header_array = $api->get_http_header_array(true);
         return $api->make_curl_call($url,$fields,$http_header_array) ;
     }
 

@@ -34,7 +34,7 @@ function handlePasswordlessLoginValidation() {
     $app = Factory::getApplication();
     $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
     $session = Factory::getSession();
-    $db = MoTfaDb::getDb();;
+    $db = MoTfaDb::getDb();
     $username = $session->get('tfa_username');
     
     // Clear session data if starting a new login attempt

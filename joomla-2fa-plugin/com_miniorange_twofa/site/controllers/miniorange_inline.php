@@ -747,7 +747,7 @@ class miniorange_twofaControllerminiorange_inline extends FormController
             Log::add('Enabled remeber device for user ID: ' . $userId, Log::INFO, 'TFA');
             if($response->status == 'SUCCESS'){
                 Log::add('Device validation successful for user ID: ' . $userId, Log::INFO, 'TFA');
-                $db = MoTfaDb::getDb();;
+                $db = MoTfaDb::getDb();
                 $query = $db->getQuery(true);
 
                 $columns = array('user_id', 'mo_rba_device');

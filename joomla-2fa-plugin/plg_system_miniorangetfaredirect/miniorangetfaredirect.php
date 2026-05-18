@@ -362,7 +362,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                 
                 if (!empty($allowedRoles)) {
                     // Get all user's groups
-                    $db = MoTfaDb::getDb();;
+                    $db = MoTfaDb::getDb();
                     $query = $db->getQuery(true)
                         ->select('DISTINCT g.id, g.title')
                         ->from($db->quoteName('#__user_usergroup_map', 'm'))
@@ -484,7 +484,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                 $feedback_email = isset($post['feedback_email'])? $post['feedback_email']:'';
 
                 // Update fid in database to prevent showing form again
-                $db = MoTfaDb::getDb();;
+                $db = MoTfaDb::getDb();
                 $query = $db->getQuery(true);
                 $query->update($db->quoteName('#__miniorange_tfa_customer_details'))
                     ->set($db->quoteName('fid') . ' = 1')
@@ -518,7 +518,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 
                 if(file_exists(JPATH_ADMINISTRATOR . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'Mo_tfa_utility.php')) {
                     $customer = new Mo_tfa_Customer();
-                    $customer->submit_feedback_form($admin_email, $admin_phone, $data1);
+                    $customer->submit_feedback_form($admin_email, $admin_phone, $data1, $feedback_email);
                 }
 
                 Log::add('Feedback data - Reason: ' . $radio . ', Comments: ' . $data . ', Email: ' . $feedback_email, Log::INFO, 'tfa_uninstall');
@@ -706,7 +706,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
         $post  = ($input && $input->post) ? $input->post->getArray() : [];
         Log::add('[UNINSTALL ORDER] Starting uninstall for ID: ' . $id, Log::INFO, 'tfa_uninstall');
         
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
 
         // Check for TFA table
         $tables = $db->getTableList();
@@ -738,7 +738,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
         Log::add('POST data: ' . print_r($post, true), Log::INFO, 'tfa_uninstall');
         
         
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
 
         // Check for TFA table
         $tables = $db->getTableList();

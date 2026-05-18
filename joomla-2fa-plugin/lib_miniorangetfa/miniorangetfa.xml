@@ -8,7 +8,7 @@
     <authorUrl>https://www.miniorange.com/</authorUrl>
     <copyright>Copyright (C) 2015 miniOrange. All rights reserved.</copyright>
     <license>GNU General Public License version 3; see LICENSE.txt</license> 
-    <version>5.0.4</version>
+    <version>5.0.7</version>
     <description>LIB_MINIORANGE_TFA_DESCRIPTION</description>
     <files>
         <folder>utility</folder>

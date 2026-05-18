@@ -386,7 +386,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		Log::add('Entering customerRegister function for email: ' . $email, Log::INFO, 'tfa');
 		$c_time =date("Y-m-d",time());
 		// save email,password,phone and change registration status to OTP
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -455,7 +455,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 	public  function backToRegisterLogin(){
 		Log::add('Resetting customer registration details', Log::INFO, 'tfa');
 		$c_time =date("Y-m-d",time());
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -533,7 +533,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 			if($apiResponse->status == 'SUCCESS'){
 				Log::add('Customer created successfully', Log::INFO, 'TFA');
 
-				$db = MoTfaDb::getDb();;
+				$db = MoTfaDb::getDb();
 				$query = $db->getQuery(true);
 				$current_user = Factory::getUser();
 		 		// Fields to update.
@@ -600,7 +600,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 	static function  updateTransactionId($transactionId) 
 	{
 		$c_time =date("Y-m-d",time());
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -624,7 +624,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		$app   = Factory::getApplication();
         $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
 		$domains = $input->get('domains', '', 'STRING');
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$db->transactionStart(); 
 		$app = Factory::getApplication();
 		$app->enqueueMessage('Domains received: ' . $domains, 'message');
@@ -747,7 +747,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 			return;
         }
 	
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -904,7 +904,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		$details= commonUtilitiesTfa::getCustomerDetails();
         $inlineDisabled='';
 
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -941,7 +941,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		$smtp_password = $input->get('smtp_password', '', 'string');
 		$email_recipients = $input->getString('email_recipients', 'both'); // Default to 'both'
 	
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 	
 		$query->select('id')
@@ -1231,7 +1231,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		$threshold_email = 10; 
 		$threshold_sms = 10;  
 		$details = commonUtilitiesTfa::getCustomerDetails();
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true)
 					->select($db->quoteName(['emailRemaining', 'smsRemaining']))
 					->from($db->quoteName('#__miniorange_tfa_customer_details'))
@@ -1267,7 +1267,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		Log::add('From: ' . $from, Log::INFO, 'smtp_mailer');
 		Log::add('Recipient Email: ' . $to, Log::INFO, 'smtp_mailer');
 
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true)
                     ->select('*')
                     ->from($db->quoteName('#__miniorange_email_settings'))
@@ -1339,7 +1339,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		Log::add('Fetched user ID for ' . $username . ': ' . $id, Log::INFO, 'tfa');
         if($id != null)
         {
-            $db = MoTfaDb::getDb();;
+            $db = MoTfaDb::getDb();
             $query = $db
                 ->getQuery(true)
                 ->select('email')
@@ -1409,7 +1409,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 	{
 		Log::add('Initiating remove account process.', Log::INFO, 'tfa');
 		$c_time =date("Y-m-d",time());
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 		$fields = array(
@@ -1486,7 +1486,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		
 		Log::add('Generated CSS: ' . $Newcss, Log::INFO, 'tfa');
 
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$query = $db->getQuery(true);
 		 // Fields to update.
 
@@ -1702,7 +1702,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 
 		);
 
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
         $query = $db->getQuery(true)
             ->update($db->quoteName('#__miniorange_tfa_settings'))
             ->set($db->quoteName('enableTfaRegistration') . ' = ' . (int) $enableTfaRegistration);
@@ -1727,7 +1727,7 @@ class miniorange_twofaControllersetup_two_factor  extends FormController
 		
 		if ($isCustomerRegistered) {
 	
-			$db = MoTfaDb::getDb();;
+			$db = MoTfaDb::getDb();
 			$query = $db->getQuery(true);
 			$app = Factory::getApplication();
         $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
@@ -1952,7 +1952,7 @@ if (!isset($login_report)) {
             if ($clear_reports == Text::_('COM_MINIORANGE_CLEAR_BUTTON')) {
 				Log::add("clear_reports started", Log::DEBUG, 'TFA');
 
-                $db = MoTfaDb::getDb();;
+                $db = MoTfaDb::getDb();
                 $db->truncateTable('#__miniorange_otp_transactions_report');
                 $this->setRedirect('index.php?option=com_miniorange_twofa&tab-panel=otp_report', Text::_('COM_MINIORANGE_CLEAR_SUCCESS_MSG'),'success');
                 return;
@@ -2051,7 +2051,7 @@ if (!isset($login_report)) {
                 } else {
                     Log::add("User not registered, truncating table.", Log::WARNING, 'TFA');
     
-                    $db = MoTfaDb::getDb();;
+                    $db = MoTfaDb::getDb();
                     $db->truncateTable('#__miniorange_otp_transactions_report');
                     $first_val = 0;
                     $last_val = 0;
@@ -2109,7 +2109,7 @@ if (!isset($login_report)) {
 
 	public function importTableData($tableName, $data)
 	{
-		$db = MoTfaDb::getDb();;
+		$db = MoTfaDb::getDb();
 		$integerFields = ['email_count', 'sms_count', 'registration_otp_type','login_otp_type','enable_during_registration'];
 
 		foreach ($data as $row) {

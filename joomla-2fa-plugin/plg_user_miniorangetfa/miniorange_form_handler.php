@@ -229,7 +229,7 @@ function _handle_success_validated($user_login, $user_email, $password, $phone_n
             addUserToJoomla($username, $name,$email, $password, '2', true);
         }
 
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true);
         $fields = array(
             $db->quoteName('profile_value') . ' = ' . $db->quote($phone_number),

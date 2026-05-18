@@ -172,7 +172,7 @@ class MoUtility
 
 	public static function updateUsernameToSessionId($userID, $username, $sessionId)
     {
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true);
         $fields = array(
             $db->quoteName('username') . ' = ' . $db->quote($username),

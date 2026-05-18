@@ -1434,7 +1434,7 @@ class Mo_tfa_utilities{
 
     public static function getSettings() {
         // Get the database object
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         
         // Build the query to fetch the settings from the database
         $query = $db->getQuery(true)
@@ -1789,7 +1789,7 @@ class Mo_tfa_utilities{
 
     public static function exportData($tableNames)
     {
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $jsonData = [];
 
         if (empty($tableNames)) {
@@ -1874,7 +1874,7 @@ class Mo_tfa_utilities{
     }
     public static function generic_update_query($database_name, $updatefieldsarray){
 
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
 
         $query = $db->getQuery(true);
         foreach ($updatefieldsarray as $key => $value)
@@ -1886,7 +1886,7 @@ class Mo_tfa_utilities{
         $db->execute();
     }
       public function _load_db_values($table){
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true);
         $query->select('*');
         $query->from($db->quoteName($table));
@@ -1896,7 +1896,7 @@ class Mo_tfa_utilities{
         return $default_config;
     }
     public static function loadDBValues($table, $load_by, $col_name = '*', $id_name = 'id', $id_value = 1){
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true);
 
         $query->select($col_name);

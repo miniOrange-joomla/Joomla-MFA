@@ -2,7 +2,7 @@
 <extension version="3.5.1" type="package" method="upgrade">
 	<name>Package - miniOrange Two Factor Authentication 2FA for Joomla</name>
 	<packagename>miniorangetfa</packagename>
-	<version>5.0.4</version>
+	<version>5.0.7</version>
 	<author>miniOrange Security Software Pvt. Ltd.</author>
     <authorEmail>info@xecurify.com</authorEmail>
     <authorUrl>https://www.miniorange.com/</authorUrl>

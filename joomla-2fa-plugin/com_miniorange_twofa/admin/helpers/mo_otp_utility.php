@@ -100,7 +100,7 @@ class MoOtpUtility
     public static function updateLicenseDetails($sample){
         if(!isset($sample->licensePlan))
             return;
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $query = $db->getQuery(true);
         // Fields to update.
         $fields = array(
@@ -127,7 +127,7 @@ class MoOtpUtility
 
     public static function exportData($tableNames)
     {
-        $db = MoTfaDb::getDb();;
+        $db = MoTfaDb::getDb();
         $jsonData = [];
 
         if (empty($tableNames)) {
