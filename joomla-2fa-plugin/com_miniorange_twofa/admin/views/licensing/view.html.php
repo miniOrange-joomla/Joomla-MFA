@@ -1,6 +1,6 @@
 <?php
 /**
- * @package     Joomla.Component	
+ * @package     Joomla.Component
  * @subpackage  com_miniorange_twofa
  * @author      miniOrange Security Software Pvt. Ltd.
  * @copyright   Copyright (C) 2015 miniOrange (https://www.miniorange.com)
@@ -21,7 +21,7 @@ use Joomla\CMS\Factory;
  *
  * @since  0.0.1
  */
-class miniorange_twofaViewlicensing extends HtmlView
+class Miniorange_TwofaViewlicensing extends HtmlView
 {
 	/**
 	 * Display the Hello World view
@@ -30,27 +30,31 @@ class miniorange_twofaViewlicensing extends HtmlView
 	 *
 	 * @return  void
 	 */
-	function display($tpl = null)
+	public function display($tpl = null)
 	{
 		// Get data from the model
-		$this->items		= $this->get('Items');
-		$this->pagination	= $this->get('Pagination');
-		$this->state = $this->get('State');
+		$this->items      = $this->get('Items');
+		$this->pagination = $this->get('Pagination');
+		$this->state      = $this->get('State');
 
-        $errors = $this->get('Errors');
+		$errors = $this->get('Errors');
+
 		// Check for errors.
-		if (is_array($errors) &&  count($errors))
+		if (is_array($errors) && count($errors))
 		{
 			Factory::getApplication()->enqueueMessage(500, implode('<br />', $errors));
+
 			return false;
 		}
+
 		$this->addToolbar();
 
-		$this->extra_sidebar = '';
-       
+		$this->extraSidebar = '';
+
 		// Display the template
 		parent::display($tpl);
 	}
+
 	/**
 	 * Add the page title and toolbar.
 	 *

@@ -1,6 +1,6 @@
 <?php
 /**
- * @package     Joomla.Component	
+ * @package     Joomla.Component
  * @subpackage  com_miniorange_twofa
  * @author      miniOrange Security Software Pvt. Ltd.
  * @copyright   Copyright (C) 2015 miniOrange (https://www.miniorange.com)
@@ -8,185 +8,561 @@
  * @contact     info@xecurify.com
  */
 defined('_JEXEC') or die;
+
+// phpcs:disable Joomla.NamingConventions.ValidVariableName
+// phpcs:disable Joomla.NamingConventions.ValidFunctionName
+
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
 jimport('miniorangetfa.utility.miniOrangeUser');
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Language\Text;
-Use Joomla\CMS\Plugin\PluginHelper;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Factory;
-use Joomla\CMS\Log\Log;
 use Joomla\CMS\Input\Input;
-include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR .'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
+include_once JPATH_SITE . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR
+	. 'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'DbHelper.php';
 
 HTMLHelper::_('jquery.framework');
-Log::addLogger(
-	array(
-		 'text_file' => 'tfa_site_logs.php',
-		 'text_entry_format' => '{DATETIME}   {PRIORITY}   {CATEGORY}   {MESSAGE}'
-	),
-	Log::ALL
-);
 
 // Function to handle passwordless login validation
-function handlePasswordlessLoginValidation() {
-    $app = Factory::getApplication();
-    $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
-    $session = Factory::getSession();
-    $db = MoTfaDb::getDb();
-    $username = $session->get('tfa_username');
-    
-    // Clear session data if starting a new login attempt
-    if ($input->get('new_login', 0)) {
-        $session->clear('steps');
-        $session->clear('motfa');
-        $session->clear('passwordless_validated');
-        $session->clear('tfa_tx_id');
-        Log::add('Cleared session data for new login attempt', Log::INFO, 'TFA');
-        return false;
-    }
-    
-    // Check if already validated
-    if ($session->get('passwordless_validated', false)) {
-        Log::add('Passwordless validation already completed for user: ' . $username, Log::INFO, 'TFA');
-        return false;
-    }
-    
-    if (empty($username)) {
-        return false; // No username in session, skip validation
-    }
-    
-    Log::add('Checking passwordless login validation for user: ' . $username, Log::INFO, 'TFA');
-    
-    // Check if passwordless login is enabled
-    $query = $db->getQuery(true)
-        ->select($db->quoteName('enable_tfa_passwordless_login'))
-        ->from($db->quoteName('#__miniorange_tfa_settings'));
-    $db->setQuery($query);
-    $passwordlessEnabled = (int) $db->loadResult();
-    
-    if ($passwordlessEnabled !== 1) {
-        Log::add('Passwordless login not enabled, skipping validation for user: ' . $username, Log::INFO, 'TFA');
-        return false;
-    }
-    
-    // Check if TFA is already active
-    $query = $db->getQuery(true)
-        ->select($db->quoteName('status_of_motfa'))
-        ->from($db->quoteName('#__miniorange_tfa_users'))
-        ->where($db->quoteName('username') . ' = ' . $db->quote($username));
-    $db->setQuery($query);
-    $status = $db->loadResult();
-    
-    if ($status === 'active') {
-        Log::add('TFA is already active for user: ' . $username . ', skipping validation.', Log::INFO, 'TFA');
-        return false;
-    }
-    
-    // Get user email
-    $userDetails = commonUtilitiesTfa::get_user_details_by_username($username);
-    $email = isset($userDetails['email']) ? $userDetails['email'] : '';
-    
-    if (empty($email)) {
-        Log::add('No email address found for user: ' . $username, Log::WARNING, 'TFA');
-        return false;
-    }
-    
-    $otpMessage = '';
-    
-    // Handle OTP verification
-    if ($input->get('verify_otp', null, 'cmd')) {
-        $otpToken = $input->getString('otp');
-        $transactionId = $session->get('tfa_tx_id');
-        Log::add('Attempting to verify OTP for user: ' . $username . ' (Transaction ID: ' . $transactionId . ', OTP: ' . $otpToken . ')', Log::INFO, 'TFA');
+function handlePasswordlessLoginValidation()
+{
+	$app = Factory::getApplication();
+	$input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
+	$session = Factory::getSession();
+	$db = MoTfaDb::getDb();
+	$username = $session->get('tfa_username');
 
-        if (!$transactionId || !$otpToken) {
-            Log::add('Invalid OTP request for user: ' . $username, Log::WARNING, 'TFA');
-            $app->enqueueMessage('Invalid OTP request.', 'error');
-            return true; // Show the form again
-        }
+	if ($input->get('new_login', 0))
+	{
+		$session->clear('steps');
+		$session->clear('motfa');
+		$session->clear('passwordless_validated');
+		$session->clear('tfa_tx_id');
 
-        require_once JPATH_ROOT . '/plugins/user/miniorangetfa/curl.php';
-        $response = MocURLOTP::validatee_otp_token($transactionId, $otpToken);
-        Log::add('OTP verify response: ' . $response, Log::INFO, 'TFA');
-        $data = json_decode($response, true);
+		return false;
+	}
 
-        if (!empty($data['status']) && $data['status'] === 'SUCCESS') {
-            $session->clear('tfa_tx_id');
-            $session->set('passwordless_validated', true); // Set validation flag
-            Log::add('OTP verified successfully for user: ' . $username, Log::INFO, 'TFA');
-            return false; // Validation successful, continue with normal flow
-        } else {
-            $otpMessage = '<p class="mo_boot_alert-danger mo_tfa_text" style="color:red;">Invalid OTP. Please try again.</p>';
-        }
-    }
-    
-    // Handle OTP sending
-    if ($input->get('send_otp', null, 'cmd')) {
-        Log::add('Attempting to send OTP to email: ' . $email, Log::INFO, 'TFA');
-        require_once JPATH_ROOT . '/plugins/user/miniorangetfa/curl.php';
-        $response = MocURLOTP::mo_send_otp_token('EMAIL', $email);
-        Log::add('OTP send response: ' . $response, Log::INFO, 'TFA');
-        $data = json_decode($response, true);
+	if ($session->get('passwordless_validated', false))
+	{
+		return false;
+	}
 
-        if (!empty($data['status']) && $data['status'] === 'SUCCESS') {
-            $session->set('tfa_tx_id', $data['txId']);
-            $otpMessage = '<p class="mo_boot_alert-success mo_tfa_text" style="color:green;">OTP sent to <strong>' . htmlspecialchars($email) . '</strong>.</p>';
-            Log::add('OTP sent successfully to: ' . $email, Log::INFO, 'TFA');
-        } else {
-            $otpMessage = '<p class="mo_boot_alert-danger mo_tfa_text" style="color:red;">Failed to send OTP. Please try again.</p>';
-            Log::add('Failed to send OTP to: ' . $email, Log::ERROR, 'TFA');
-        }
-    }
-    
-    // Show OTP validation form
-    echo '<div class="container-fluid mo_boot_text-center mo_tfa_container">';
-    echo '<div class="mo_boot_col-sm-5 mo_boot_offset-sm-3">';
-    echo '<div class="mo_boot_row mo_tfa_main mo_tfa_custom">';
-    echo '<div class="mo_boot_col-sm-12 mo_tfa_title"><center>' . Text::_('COM_MINIORANGE_VERIFY_YOUR_EMAIL') . '</center></div>';
+	if (empty($username))
+	{
+		return false;
+	}
 
-    echo '<div class="mo_boot_col-sm-12 mo_boot_mt-2">';
-    if (!empty($otpMessage)) {
-        echo '<div class="mo_boot_col-sm-12">' . $otpMessage . '</div>';
-    }
+	$query = $db->getQuery(true)
+		->select($db->quoteName('enable_tfa_passwordless_login'))
+		->from($db->quoteName('#__miniorange_tfa_settings'));
+	$db->setQuery($query);
+	$passwordlessEnabled = (int) $db->loadResult();
 
-    echo '<form method="post">';
+	if ($passwordlessEnabled !== 1)
+	{
+		return false;
+	}
 
-    if (!$session->get('tfa_tx_id')) {
-        $emailSafe = htmlspecialchars($email);
-        echo '<p>' . Text::_('COM_MINIORANGE_SEND_OTP_TO_EMAIL') . ' <strong>' . $emailSafe . '</strong></p>'
-        . '<input type="submit" name="send_otp" value="' . Text::_('COM_MINIORANGE_SEND_OTP') . '" class="mo_boot_btn mo_boot_btn-primary mo_btn_custom mo_tfa_text mo_tfa_dark_site" />';
-    } else {
-        echo '<div class="mo_boot_row">
+	$query = $db->getQuery(true)
+		->select($db->quoteName('status_of_motfa'))
+		->from($db->quoteName('#__miniorange_tfa_users'))
+		->where($db->quoteName('username') . ' = ' . $db->quote($username));
+	$db->setQuery($query);
+	$status = $db->loadResult();
+
+	if ($status === 'active')
+	{
+		return false;
+	}
+
+	$userDetails = commonUtilitiesTfa::get_user_details_by_username($username);
+	$email = isset($userDetails['email']) ? $userDetails['email'] : '';
+
+	if (empty($email))
+	{
+		return false;
+	}
+
+	$otpMessage = '';
+
+	if ($input->get('verify_otp', null, 'cmd'))
+	{
+		$otpToken = $input->getString('otp');
+		$transactionId = $session->get('tfa_tx_id');
+
+		if (!$transactionId || !$otpToken)
+		{
+			$app->enqueueMessage('Invalid OTP request.', 'error');
+
+			return true;
+		}
+
+		require_once JPATH_ROOT . '/plugins/user/miniorangetfa/curl.php';
+		$response = MocURLOTP::validateOtpToken($transactionId, $otpToken);
+		$data = json_decode($response, true);
+
+		if (!empty($data['status']) && $data['status'] === 'SUCCESS')
+		{
+			$session->clear('tfa_tx_id');
+			$session->set('passwordless_validated', true);
+
+			return false;
+		}
+
+		$otpMessage = '<p class="mo_boot_alert-danger mo_tfa_text" style="color:red;">Invalid OTP. Please try again.</p>';
+	}
+
+	if ($input->get('send_otp', null, 'cmd'))
+	{
+		require_once JPATH_ROOT . '/plugins/user/miniorangetfa/curl.php';
+		$response = MocURLOTP::moSendOtpToken('EMAIL', $email);
+		$data = json_decode($response, true);
+
+		if (!empty($data['status']) && $data['status'] === 'SUCCESS')
+		{
+			$session->set('tfa_tx_id', $data['txId']);
+			$otpMessage = '<p class="mo_boot_alert-success mo_tfa_text" style="color:green;">OTP sent to <strong>'
+				. htmlspecialchars($email) . '</strong>.</p>';
+		}
+		else
+		{
+			$otpMessage = '<p class="mo_boot_alert-danger mo_tfa_text" style="color:red;">Failed to send OTP. Please try again.</p>';
+		}
+	}
+
+	echo '<div class="container-fluid mo_boot_text-center mo_tfa_container">';
+	echo '<div class="mo_boot_col-sm-5 mo_boot_offset-sm-3">';
+	echo '<div class="mo_boot_row mo_tfa_main mo_tfa_custom">';
+	echo '<div class="mo_boot_col-sm-12 mo_tfa_title"><center>' . Text::_('COM_MINIORANGE_VERIFY_YOUR_EMAIL') . '</center></div>';
+	echo '<div class="mo_boot_col-sm-12 mo_boot_mt-2">';
+
+	if (!empty($otpMessage))
+	{
+		echo '<div class="mo_boot_col-sm-12">' . $otpMessage . '</div>';
+	}
+
+	echo '<form method="post">';
+
+	if (!$session->get('tfa_tx_id'))
+	{
+		$emailSafe = htmlspecialchars($email);
+		echo '<p>' . Text::_('COM_MINIORANGE_SEND_OTP_TO_EMAIL') . ' <strong>' . $emailSafe . '</strong></p>'
+			. '<input type="submit" name="send_otp" value="' . Text::_('COM_MINIORANGE_SEND_OTP')
+			. '" class="mo_boot_btn mo_boot_btn-primary mo_btn_custom mo_tfa_text mo_tfa_dark_site" />';
+	}
+	else
+	{
+		echo '<div class="mo_boot_row">
             <div class="mo_boot_col-sm-10 mo_boot_text-left mo_boot_ms-5">
                 <label class="mo_tfa_text">' . Text::_('COM_MINIORANGE_ENTER_OTP') . '</label>
             </div>
         </div>
         <div class="mo_boot_row">
             <div class="mo_boot_col-sm-10 mo_boot_m-2">
-                <input type="text" name="otp" required class="input mo_boot_form-control mo_tfa_text mo_boot_ms-5" placeholder="' . Text::_('COM_MINIORANGE_ENTER_OTP_PLACEHOLDER') . '" />
+                <input type="text" name="otp" required class="input mo_boot_form-control mo_tfa_text mo_boot_ms-5" placeholder="'
+			. Text::_('COM_MINIORANGE_ENTER_OTP_PLACEHOLDER') . '" />
             </div>
         </div>
-        <input type="submit" name="verify_otp" value="' . Text::_('COM_MINIORANGE_VERIFY_OTP') . '" class="mo_boot_btn mo_boot_btn-primary mo_btn_custom mo_tfa_text mo_tfa_dark_site mo_boot_mt-2" />';
-    }
-    echo '</form></div></div></div></div>';
-    
-    return true; // Show the form
+        <input type="submit" name="verify_otp" value="' . Text::_('COM_MINIORANGE_VERIFY_OTP')
+			. '" class="mo_boot_btn mo_boot_btn-primary mo_btn_custom mo_tfa_text mo_tfa_dark_site mo_boot_mt-2" />';
+	}
+
+	echo '</form></div></div></div></div>';
+
+	return true;
 }
+
+/**
+ * Build custom inline form style variables from TFA settings.
+ *
+ * @return  array
+ */
+function moTfaGetCustomFormStyleVars()
+{
+	$settings = commonUtilitiesTfa::getTfaSettings();
+	$customCssSaved = isset($settings['customFormCss']) && !empty($settings['customFormCss'])
+		? $settings['customFormCss']
+		: '';
+	$customButtonSaved = isset($settings['primarybtnCss']) && !empty($settings['primarybtnCss'])
+		? $settings['primarybtnCss']
+		: '#337ab7';
+	$primarybtn = strtok($customButtonSaved, '!');
+	$defaults = array(
+		'radius' => 8,
+		'bgcolor' => '#FFFFFF',
+		'bordertop' => '#20b2aa',
+		'margin' => 2,
+		'height' => 200,
+		'primarybtn' => $primarybtn,
+	);
+
+	if (empty($customCssSaved))
+	{
+		return $defaults;
+	}
+
+	$fields = array();
+
+	foreach (explode(';', $customCssSaved) as $cssPart)
+	{
+		$breakCss = explode(':', $cssPart);
+		$fields[$breakCss[0]] = isset($breakCss[1]) ? $breakCss[1] : '';
+	}
+
+	$border = isset($fields['border-top']) ? explode(' ', $fields['border-top']) : array('2px', 'solid', '#20b2aa');
+	$border0 = is_array($border) ? $border[0] : '';
+	$border1 = is_array($border) ? $border[2] : '';
+
+	return array(
+		'radius' => isset($fields['border-radius']) ? (int) $fields['border-radius'] : 8,
+		'bgcolor' => isset($fields['background-color']) ? strtok($fields['background-color'], '!') : '#FFFFFF',
+		'bordertop' => !empty($border1) ? strtok($border1, '!') : '#20b2aa',
+		'margin' => (int) $border0,
+		'height' => isset($fields['min-height']) ? (int) $fields['min-height'] : 200,
+		'primarybtn' => $primarybtn,
+	);
+}
+
+/**
+ * Initialize inline TFA session state for admin and challenge flows.
+ *
+ * @param   object  $session  Joomla session
+ * @param   array   $get      Request GET parameters
+ *
+ * @return  void
+ */
+function moTfaInitInlineSession($session, $get)
+{
+	$step = $session->get('steps');
+
+	if (!isset($step) || is_null($step) || (array_key_exists('admin', $get) && $get['admin'] == '1' && $session->get('started_at_admin') == 'no'))
+	{
+		if (array_key_exists('admin', $get) && $get['admin'] == '1')
+		{
+			$session->set('started_at_admin', 'yes');
+		}
+		else
+		{
+			$session->set('started_at_admin', 'no');
+		}
+
+		$user = new miniOrangeUser;
+
+		if (isset($get['userId']) && !empty($get['userId']))
+		{
+			$user->challanger($get['userId']);
+		}
+	}
+}
+
+/**
+ * Render the appropriate inline TFA step view.
+ *
+ * @param   object  $app      Joomla application
+ * @param   object  $session  Joomla session
+ * @param   array   $get      Request GET parameters
+ * @param   array   $info     Inline session info
+ * @param   string  $msg      Message text
+ * @param   string  $msgType  Message type class
+ * @param   string  $step     Current step identifier
+ *
+ * @return  void
+ */
+function moTfaDispatchInlineStep($app, $session, $get, $info, $msg, $msgType, $step)
+{
+	$configureAppMethods = array('google', 'MA', 'AA', 'LPA', 'DUO', 'YK');
+	$downloadBackupCode = isset($get['download_backup_code']) ? $get['download_backup_code'] : 'No';
+
+	if ($downloadBackupCode == 'downloadbkpcode')
+	{
+		commonUtilitiesTfa::downloadTxtFile();
+	}
+
+	switch ($step)
+	{
+		case 'one':
+			showStep1($info['inline'], $msg, $msgType);
+			break;
+
+		case 'two':
+			showStep2($msg, $msgType);
+			break;
+
+		case 'three':
+			if (handlePasswordlessLoginValidation())
+			{
+				break;
+			}
+
+			showStep3($msg, $msgType);
+			break;
+
+		case 'four':
+			if (handlePasswordlessLoginValidation())
+			{
+				break;
+			}
+
+			$stepThreeMethod = isset($info['stepThreeMethod']) ? $info['stepThreeMethod'] : '';
+
+			if (in_array($stepThreeMethod, $configureAppMethods, true))
+			{
+				configureApp($stepThreeMethod, $msg, $msgType);
+				break;
+			}
+
+			if (handlePasswordlessLoginValidation())
+			{
+				break;
+			}
+
+			showStep4($msg, $msgType);
+			break;
+
+		case 'five':
+			$tfaSettings = commonUtilitiesTfa::getTfaSettings();
+			$backupMethodType = isset($tfaSettings['enable_backup_method_type']) ? $tfaSettings['enable_backup_method_type'] : '';
+
+			if ($backupMethodType == 'backupCodes')
+			{
+				renderBackupCode();
+			}
+			else
+			{
+				showStep5();
+			}
+
+			break;
+
+		case 'active':
+			$challangeInfo = $session->get('challenge_response');
+
+			if (is_object($challangeInfo) && $challangeInfo->authType == 'KBA')
+			{
+				moTfaBackupForm($msg, $msgType);
+			}
+			else
+			{
+				moTfaChallangeForm($msg, $msgType);
+			}
+
+			break;
+
+		case 'invokeOOE':
+			invokeOOE($info['inline'], $msg, $msgType);
+			break;
+
+		case 'validateEmail':
+			if (handlePasswordlessLoginValidation())
+			{
+				break;
+			}
+
+			validateEmail($msg, $msgType);
+			break;
+
+		case 'backup':
+			validateBackupCode($msg, $msgType);
+			break;
+
+		case 'KBA':
+			moTfaBackupForm($msg, $msgType);
+			break;
+
+		case 'invalid':
+			moTfaInvalid($msg, $msgType);
+			break;
+
+		case 'skip':
+			moSkipemail($info['inline'], $msg, $msgType);
+			break;
+
+		case 'userLimit':
+			$app->enqueueMessage(
+				'Not able to login. User limit exceeded for the Two Factor Authentication. Please contact your administrator',
+				'error'
+			);
+			$app->redirect('index.php');
+			break;
+	}
+}
+
+/**
+ * Build simple inline message markup.
+ *
+ * @param   string  $msg      Message text
+ * @param   string  $msgType  Message CSS class
+ *
+ * @return  string
+ */
+function moTfaSimpleMessageHtml($msg, $msgType)
+{
+	if (empty($msg))
+	{
+		return '';
+	}
+
+	return '<div class="mo2f-message ' . $msgType . '"><center>' . $msg . '</center></div>';
+}
+
+/**
+ * Build alert-style inline message markup.
+ *
+ * @param   string  $msg      Message text
+ * @param   string  $msgType  Message type
+ *
+ * @return  string
+ */
+function moTfaAlertMessageHtml($msg, $msgType)
+{
+	if (empty($msg))
+	{
+		return '';
+	}
+
+	$class = ($msgType == 'mo2f-message-status') ? ' mo_boot_alert-secondary' : 'alert-danger mo_tfa_red';
+
+	return '<div class=" mo_boot_p-1 mo_tfa_text ' . $class . '"><center>' . $msg . '</center></div>';
+}
+
+/**
+ * Build active 2FA method option markup for step three.
+ *
+ * @param   array  $active2FAs            Active methods
+ * @param   array  $details               Customer details
+ * @param   array  $authenticatorMethods  Demo-allowed methods
+ *
+ * @return  string
+ */
+function moTfaGetActive2faOptionsHtml($active2FAs, $details, $authenticatorMethods)
+{
+	$html = '';
+
+	foreach ($active2FAs as $key => $value)
+	{
+		if (!$value['active'])
+		{
+			continue;
+		}
+
+		if (empty($details['license_type']) && !in_array($key, $authenticatorMethods, true))
+		{
+			continue;
+		}
+
+		$html .= '<option class="mo_tfa_text mo_tfa_dark_site" value="' . $key . '">' . $value['name'] . '</option>';
+	}
+
+	return $html;
+}
+
+/**
+ * Build KBA question fields markup.
+ *
+ * @param   array  $questions  Challenge questions
+ *
+ * @return  string
+ */
+function moTfaBuildKbaQuestionsHtml($questions)
+{
+	$html = '';
+
+	foreach ($questions as $key => $value)
+	{
+		$html .= '<div class="mo_boot_row mo_boot_mt-3  mo_boot_text-left"><div class="mo_boot_col-sm-6">'
+			. '<label class="mo_tfa_text">' . $questions[$key]->question . '</label></div>'
+			. '<div class="mo_boot_col-sm-6 ">'
+			. '<input type="text" class="input mo_boot_form-control mo_tfa_text" name="answer' . $key
+			. '" placeholder="Your answer" required/></div></div>';
+	}
+
+	return $html;
+}
+
+/**
+ * Build challenge-form message markup.
+ *
+ * @param   string  $msg            Message text
+ * @param   string  $msgType        Message type
+ * @param   object  $challangeInfo   Challenge response
+ * @param   array   $appName        App display names
+ * @param   string  $name           Active method key
+ *
+ * @return  string
+ */
+function moTfaGetChallengeMessageHtml($msg, $msgType, $challangeInfo, $appName, $name)
+{
+	if (empty($msg))
+	{
+		return '';
+	}
+
+	if (!empty($challangeInfo->authType) && $msgType == 'mo2f-message-status')
+	{
+		if ($challangeInfo->authType == 'GOOGLE AUTHENTICATOR')
+		{
+			return '<div class=" mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span>'
+				. Text::_('COM_MINIORANGE_AUTHENTICATE_PASSCODE') . ' <strong>' . $appName[$name] . ' '
+				. Text::_('COM_MINIORANGE_AUTHENTICATOR_APP') . ' </span></div>';
+		}
+
+		return '<div class="  mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span ><center>' . $msg . '</center></span></div>';
+	}
+
+	if ($msgType == 'mo2f-message-error')
+	{
+		return '<div class=" mo_boot_p-1 alert-danger mo_tfa_text"><span ><center>' . $msg . '</center></span></div>';
+	}
+
+	return '<div class=" mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span ><center>' . $msg . '</center></span></div>';
+}
+
+/**
+ * Render configure-app back navigation script and forms.
+ *
+ * @param   integer  $count    Method count
+ * @param   string   $methods  Active methods list
+ *
+ * @return  void
+ */
+function moTfaRenderConfigureAppBackScript($count, $methods)
+{
+	?>
+	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFour'); ?>">
+	</form>
+	<form name="fback" method="post" id="navigateToBack1" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
+	</form>
+	<script type="text/javascript">
+		function backToStep2(){
+			var count = "<?php echo $count; ?>";
+			var method = "<?php echo $methods; ?>";
+			if (count == 1 && method != 'ALL') {
+				document.getElementById('navigateToBack1').submit();
+			}
+			else {
+				document.getElementById('stepTwoBack').submit();
+			}
+		}
+	</script>
+	<?php
+}
+
 ?>
 <html>
-        <head>
+		<head>
 		<script src="<?php echo Uri::base() . 'components/com_miniorange_twofa/assets/mo_tfa_view.js'; ?>"></script>
 
-	    	<link rel="stylesheet" type="text/css" href="<?php echo Uri::base() . 'components/com_miniorange_twofa/media/css/mo_tfa_inline.css';?>">
-	    	<link rel="stylesheet" type="text/css" href="<?php echo Uri::base() . 'administrator/components/com_miniorange_twofa/assets/css/mo_tfa_phone.css';?>">
+			<link rel="stylesheet" type="text/css" href="<?php echo Uri::base() . 'components/com_miniorange_twofa/media/css/mo_tfa_inline.css';?>">
+			<link rel="stylesheet" type="text/css" href="<?php echo Uri::base() . 'administrator/components/com_miniorange_twofa/assets/css/mo_tfa_phone.css';?>">
 			<link rel="stylesheet" type="text/css" href="<?php echo URI::base() . 'administrator/components/com_miniorange_twofa/assets/css/miniorange_boot.css';?>">
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-	    	<script type="text/javascript" src="https://ajax.googleapis.com/ajax/libs/jquery/1.4.2/jquery.min.js"></script>	
+			<script type="text/javascript" src="https://ajax.googleapis.com/ajax/libs/jquery/1.4.2/jquery.min.js"></script>
 			<script src = "administrator\components\com_miniorange_twofa\assets\js\remember_me\js\jquery-1.9.1.js"></script>
-  			<script src = "administrator\components\com_miniorange_twofa\assets\js\remember_me\js\jquery.flash.js"></script>
-		   	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+			  <script src = "administrator\components\com_miniorange_twofa\assets\js\remember_me\js\jquery.flash.js"></script>
+			   <meta http-equiv="X-UA-Compatible" content="IE=edge">
 			<meta name="viewport" content="width=device-width, initial-scale=1">
 			<script>
 				(function($) {
@@ -196,7 +572,7 @@ function handlePasswordlessLoginValidation() {
 						var mo_2fa_phone = document.getElementsByClassName('mo_tfa_query_phone');
 						for(var i=0;i<mo_2fa_phone.length;i++){
 						mo_2fa_phone[i].value=mo_2fa_phone[i].value.replace(' ',"")
-						}  
+						}
 						Array.from(mo_2fa_phone).forEach(v => v.addEventListener('keyup', function() {
 							if(this.value=='' || this.value[0]!='+' )
 							{
@@ -231,55 +607,29 @@ function handlePasswordlessLoginValidation() {
 						} }return 0;
 					}
 			</script>
-		
+
 		</head>
 		<body onLoad="noBack();" onpageshow="if (event.persisted) noBack();" onUnload="">
-		
+
 		<?php
-				$settings = commonUtilitiesTfa::getTfaSettings();
-				$CustomCssSaved  = isset($settings['customFormCss']) && !empty($settings['customFormCss'])
-				? $settings['customFormCss']
-				: "" ;
+		$customStyles = moTfaGetCustomFormStyleVars();
+		$radius = $customStyles['radius'];
+		$bgcolor = $customStyles['bgcolor'];
+		$bordertop = $customStyles['bordertop'];
+		$margin = $customStyles['margin'];
+		$height = $customStyles['height'];
+		$primarybtn = $customStyles['primarybtn'];
 
-				$CustomButtonSaved = isset($settings['primarybtnCss']) && !empty($settings['primarybtnCss'])
-				? $settings['primarybtnCss']
-				: "#337ab7";
-
-				$customCssSaved =explode(";",$CustomCssSaved);
-				$fields = array();
-				foreach($customCssSaved as $key=>$value)
-				{
-					$breakCss =explode(":",$value);
-					$fields[$breakCss[0]] = isset($breakCss[1])?$breakCss[1]:"";
-				}
-
-				$border = isset($fields['border-top'])?explode(" ",$fields['border-top']):array( 0 => '2px',
-				1 => 'solid',
-				2 => '#20b2aa');
-
-				if(is_array($border))
-				{
-						$border0= $border['0'];
-						$border1= $border['2'];
-				}
-				else{
-					$border0 = "";
-					$border1 = "";
-				}
-
-				if(isset($fields)&&!empty($fields))
-				{
-					
-					$radius = isset($fields['border-radius'])?(int)$fields['border-radius']:'8px';
-					$bgcolor = isset($fields['background-color'])?strtok($fields['background-color'],'!'):"#FFFFFF";
-					$bordertop = isset($border1)?strtok($border1,'!'):'#20b2aa';
-					$margin = (int)$border0;
-					$height = isset($fields['min-height'])?(int)$fields['min-height']:'200px';
-					$primarymo_boot_btn = strtok($CustomButtonSaved,'!');
-					?>
-					<?php
-				}
-				?>
+		$app = Factory::getApplication();
+		$input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
+		$get = ($input && $input->get) ? $input->get->getArray() : array();
+		$session = Factory::getSession();
+		moTfaInitInlineSession($session, $get);
+		$info = $session->get('motfa');
+		$step = $session->get('steps');
+		$msg = $session->get('mo_tfa_message');
+		$msgType = $session->get('mo_tfa_message_type');
+		?>
 				<style>
 				.mo_tfa_custom{
 					border-radius:  <?php echo $radius; ?>px;
@@ -329,524 +679,392 @@ function handlePasswordlessLoginValidation() {
 					}
 			</style>
 
-			<?php
-				$app = Factory::getApplication();
-				$input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
-				$get = ($input && $input->get) ? $input->get->getArray() : [];
-				$session = Factory::getSession();
-				$step = $session->get('steps');
-
-                if(!isset($step) || is_null($step) ||(array_key_exists('admin',$get) && $get['admin']=='1' && $session->get('started_at_admin')=='no')){
-				
-                	if(array_key_exists('admin',$get) && $get['admin']=='1'){
-                		$session->set('started_at_admin','yes');
-                	}
-                	else{
-                		$session->set('started_at_admin','no');
-                	}
-                	
-                	$user= new miniOrangeUser();
-                	if(isset($get['userId']) && !empty($get['userId'])){
-						
-                		$user->challanger($get['userId']);
-                	}
-                }
-                $info = $session->get('motfa');
-				$step = $session->get('steps');
-				$msg = $session->get('mo_tfa_message');
-                $msgType = $session->get('mo_tfa_message_type');
-
-                $download_backup_code = isset($get['download_backup_code']) ? $get['download_backup_code'] : 'No';
-
-				if($download_backup_code == 'downloadbkpcode')
-                {
-                    commonUtilitiesTfa::downloadTxtFile();
-                }
-					switch($step){
-						case 'one':
-							showStep1($info['inline'], $msg, $msgType);
-							break;
-						case 'two':
-							showStep2($msg, $msgType);
-							break;
-						case 'three':
-							// Check passwordless login validation first
-							if (handlePasswordlessLoginValidation()) {
-								break; // Show OTP form, don't continue to showStep3
-							}
-							showStep3($msg, $msgType);
-							break;
-						case 'four':
-							// Check passwordless login validation first
-							if (handlePasswordlessLoginValidation()) {
-								break; // Show OTP form, don't continue to configureApp
-							}
-							
-							if(isset($info['stepThreeMethod']) && $info['stepThreeMethod']=='google'){
-								Log::add('single totp methods started google'  ,Log::INFO, 'TFA');
-								configureApp($info['stepThreeMethod'],$msg,$msgType);
-							}
-							else if(isset($info['stepThreeMethod']) && $info['stepThreeMethod']=='MA')
-							{
-								configureApp($info['stepThreeMethod'],$msg,$msgType);
-							}
-							else if(isset($info['stepThreeMethod']) && $info['stepThreeMethod']=='AA'){
-								configureApp($info['stepThreeMethod'],$msg,$msgType);
-							}
-							else if(isset($info['stepThreeMethod']) && $info['stepThreeMethod']=='LPA'){
-								configureApp($info['stepThreeMethod'],$msg,$msgType);
-							}
-							else if(isset($info['stepThreeMethod']) && $info['stepThreeMethod']== 'DUO'){
-								configureApp($info['stepThreeMethod'],$msg,$msgType);
-							}
-							else if(isset($info['stepThreeMethod']) && $info['stepThreeMethod']== 'YK'){
-								configureApp($info['stepThreeMethod'],$msg,$msgType);
-							}
-							else{
-									// Check passwordless login validation first
-							if (handlePasswordlessLoginValidation()) {
-								break; // Show OTP form, don't continue to configureApp
-							}
-								showStep4($msg,$msgType);
-							}
-							break;
-						case 'five':
-							$tfaSettings   = commonUtilitiesTfa::getTfaSettings();
-							$backup_method_type = isset($tfaSettings['enable_backup_method_type'])?$tfaSettings['enable_backup_method_type'] : '';
-							if($backup_method_type == 'backupCodes'){
-								renderBackupCode();
-							}
-							else{
-								showStep5();
-							}
-							break;
-						case 'active':  
-							$challangeInfo=$session->get('challenge_response');
-
-							if(is_object($challangeInfo) && $challangeInfo->authType=='KBA'){
-								moTfaBackupForm($msg,$msgType);
-							}
-							else
-							{
-								moTfaChallangeForm($msg,$msgType);
-							}
-							break;
-						case 'invokeOOE':
-							invokeOOE($info['inline'], $msg, $msgType);
-							break;
-						case 'validateEmail':
-							if (handlePasswordlessLoginValidation()) {
-								break; // Show OTP form, don't continue to showStep3
-							}
-							validateEmail($msg, $msgType);
-							break;
-						case 'backup':
-							validateBackupCode($msg, $msgType);
-							break;
-						case 'KBA':
-							moTfaBackupForm($msg,$msgType);
-							break;
-						case 'invalid':
-							moTfaInvalid($msg,$msgType);
-							break;
-						case 'skip':
-							moSkipemail($info['inline'],$msg,$msgType);
-							break;
-						case 'userLimit':
-							$app->enqueueMessage('Not able to login. User limit exceeded for the Two Factor Authentication. Please contact your administrator', 'error');
-							$app->redirect('index.php');
-				}
-			?>
+			<?php moTfaDispatchInlineStep($app, $session, $get, $info, $msg, $msgType, $step); ?>
 		</body>
 </html>
 
 <?php
-function moSkipemail($info,$msg='',$msgType='')
+function moSkipemail($info, $msg = '', $msgType = '')
 {
 	$app = Factory::getApplication();
-	$app = Factory::getApplication();
-        $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
-        $post = ($input && $input->post) ? $input->post->getArray() : [];
-	$user = new miniOrangeUser();
+	$input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
+	$post = ($input && $input->post) ? $input->post->getArray() : array();
+	$user = new miniOrangeUser;
 	$session = Factory::getSession();
 	$info = $session->get('motfa');
 	$current_user = isset($info['inline']['whoStarted']) ? $info['inline']['whoStarted'] : '';
 	$tfaSettings = commonUtilitiesTfa::getMoTfaSettings();
-	$active_tfa_methods=trim($tfaSettings['activeMethods'],'[]');
-	$method= str_replace(['"'],"",$active_tfa_methods);
+	$active_tfa_methods = trim($tfaSettings['activeMethods'], '[]');
+	$method = str_replace(array('"'), '', $active_tfa_methods);
 
 	commonUtilitiesTfa::delete_user_from_server($current_user->email);
-	// inserting user details in 2FA users table
 	$row = commonUtilitiesTfa::getMoTfaUserDetails($current_user->id);
-    $email = $current_user->email;
-    $username = $current_user->username;
+	$email = $current_user->email;
+	$username = $current_user->username;
 
-	if ((!is_array($row)) || (!isset($row['id'])) || ($row['id'] != $current_user->id)) 
+	if ((!is_array($row)) || (!isset($row['id'])) || ($row['id'] != $current_user->id))
 	{
-		commonUtilitiesTfa::insertMoTfaUser($username,$current_user->id, $email, $email, '');
+		commonUtilitiesTfa::insertMoTfaUser($username, $current_user->id, $email, $email, '');
 	}
 
 	$enable_backup_method = isset($tfaSettings['enable_backup_method']) ? $tfaSettings['enable_backup_method'] : 0;
 	$backup_method_type = isset($tfaSettings['enable_backup_method_type']) ? $tfaSettings['enable_backup_method_type'] : '';
-
 	$row = commonUtilitiesTfa::getMoTfaUserDetails($current_user->id);
 	$customer_details = commonUtilitiesTfa::getCustomerDetails();
 	$email = $current_user->email;
-	
-	//check for customer email and user email
-	if($customer_details['email']!=$email)
-	{
-		$user_create_response = json_decode($user->mo_create_user($current_user->id,$current_user->name));	
-	}
-	
-	$user_tfamethod_update_reponse=json_decode($user->mo2f_update_userinfo($row['email'],'OOE'));
 
-			if($user_tfamethod_update_reponse->status=='SUCCESS')
+	if ($customer_details['email'] != $email)
+	{
+		$user_create_response = json_decode($user->mo_create_user($current_user->id, $current_user->name));
+	}
+
+	$user_tfamethod_update_reponse = json_decode($user->mo2f_update_userinfo($row['email'], 'OOE'));
+
+	if ($user_tfamethod_update_reponse->status == 'SUCCESS')
+	{
+		if (isset($method) && !empty($method))
+		{
+			$info['stepThreeMethod'] = $method;
+			$session->set('motfa', $info);
+			commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'backup_method', $backup_method_type);
+			commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'active_method', $method);
+
+			if ($method == 'OOE')
 			{
-				if(isset($method) && !empty($method))
-                    {
-                        $info['stepThreeMethod']=$method;
-                        $session->set('motfa',$info);
-                        commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'backup_method', $backup_method_type);
-                        commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'active_method', $method);
-                        if($method=='OOE')
-                        {
-                            if(!commonUtilitiesTfa::isValidUid($current_user->id)){
-								$session->set('steps','invalid');
-								$msg = 'Invalid User';
-                            	$msg_type = 'mo2f-message-error';
-								moTfaInvalid($msg,$msgType);
-                            }
-                            else
-                            {                    
-                                $user = new miniOrangeUser();
-                                $response = json_decode($user->challenge($current_user->id, 'OOE', true));
-								
-                                if ($response->status == 'SUCCESS'){
-                                    commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'transactionId', $response->txId);
-                                    commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'status_of_motfa', 'three');
-								
-                                    $mo2f_update_userinfo = json_decode($user->mo2f_update_userinfo($row['email'], 'OOE'));
-									
-									$email=commonUtilitiesTfa::_getMaskedEmail($email);
-									
-                                    $session->set('steps','validateEmail');
-                                    $msg = Text::_('COM_MINIORANGE_OTP_SUCCESS_MSG') . $email . Text::_('COM_MINIORANGE_MSG_ENTER_OTP');
-                                    $msg_type = 'mo2f-message-status';
-									if (handlePasswordlessLoginValidation()) {
-									Log::add('Showing OTP form validateEmail block', Log::INFO, 'TFA');
-									return;
-								    }
-									validateEmail($msg,$msg_type);
-									return;
-                            
-                                }
-                            }
-                        }
-					
-                        else
-                        {
-							$msg = 'Your 2FA account is created successfully. Please complete the setup';
-                            $msg_type = 'mo2f-message-status';
-                            $session->set('steps','four');
-							if($method == 'OOS' || $method == 'OOSE' || $method=='OOC')
-							{
-								Log::add('single otp methods started'  ,Log::INFO, 'TFA');
-								if (handlePasswordlessLoginValidation()) {
-									Log::add('Showing OTP form in else block', Log::INFO, 'TFA');
-									return;
-								}
-								showStep4($msg,$msg_type);
-								return;
-							}
-							else
-							{
-								Log::add('single totp methods started'  ,Log::INFO, 'TFA');
-								if (handlePasswordlessLoginValidation()) {
-									Log::add('Showing OTP form in else block', Log::INFO, 'TFA');
-									return;
-								}
-								Log::add('Configuring app for method: ' . $method, Log::INFO, 'TFA');
-								configureApp($method,$msg,$msg_type);
-								return;
-							}
-                        }	
-        			}
+				if (!commonUtilitiesTfa::isValidUid($current_user->id))
+				{
+					$session->set('steps', 'invalid');
+					$msg = 'Invalid User';
+					$msg_type = 'mo2f-message-error';
+					moTfaInvalid($msg, $msgType);
+				}
+				else
+				{
+					$user = new miniOrangeUser;
+					$response = json_decode($user->challenge($current_user->id, 'OOE', true));
+
+					if ($response->status == 'SUCCESS')
+					{
+						commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'transactionId', $response->txId);
+						commonUtilitiesTfa::updateOptionOfUser($current_user->id, 'status_of_motfa', 'three');
+						json_decode($user->mo2f_update_userinfo($row['email'], 'OOE'));
+						$email = commonUtilitiesTfa::_getMaskedEmail($email);
+						$session->set('steps', 'validateEmail');
+						$msg = Text::_('COM_MINIORANGE_OTP_SUCCESS_MSG') . $email . Text::_('COM_MINIORANGE_MSG_ENTER_OTP');
+						$msg_type = 'mo2f-message-status';
+
+						if (handlePasswordlessLoginValidation())
+						{
+							return;
+						}
+
+						validateEmail($msg, $msg_type);
+
+						return;
+					}
+				}
 			}
 			else
 			{
-				$msg = $user_tfamethod_update_reponse->message;
-				$session->set('steps','three');
-				$session->set('mo_tfa_message',$msg);
-				$session->set('mo_tfa_message_type','mo2f-message-error');
-				moTfaInvalid($msg,'mo2f-message-error');
+				$msg = 'Your 2FA account is created successfully. Please complete the setup';
+				$msg_type = 'mo2f-message-status';
+				$session->set('steps', 'four');
+
+				if ($method == 'OOS' || $method == 'OOSE' || $method == 'OOC')
+				{
+					if (handlePasswordlessLoginValidation())
+					{
+						return;
+					}
+
+					showStep4($msg, $msg_type);
+
+					return;
+				}
+
+				if (handlePasswordlessLoginValidation())
+				{
+					return;
+				}
+
+				configureApp($method, $msg, $msg_type);
+
 				return;
 			}
+		}
+	}
+	else
+	{
+		$msg = $user_tfamethod_update_reponse->message;
+		$session->set('steps', 'three');
+		$session->set('mo_tfa_message', $msg);
+		$session->set('mo_tfa_message_type', 'mo2f-message-error');
+		moTfaInvalid($msg, 'mo2f-message-error');
+
+		return;
+	}
 }
 
-
-function invokeOOE($info, $msg = '', $msgType = ''){
-	
+function invokeOOE($info, $msg = '', $msgType = '')
+{
 	$session = Factory::getSession();
 	$info = $session->get('motfa');
-    $juserId = $session->get('juserId');
+	$juserId = $session->get('juserId');
 	$uid = isset($info['inline']['whoStarted']->id) ? $info['inline']['whoStarted']->id : $juserId;
-    $row = commonUtilitiesTfa::getMoTfaUserDetails($uid);
-    $email = "";
-    if(is_array($row) && isset($row['email'])){
-        $email = $row['email'];
-    }
-	
-    ?>
-    <div class="container-fluid mo_boot_text-center mo_tfa_container">
-   
-                <div class="mo_boot_row mo_tfa_main mo_tfa_custom mo_boot_mo_boot_col-sm-4 mo_boot_offset-sm-4 ">
-                    <div class="mo_boot_col-sm-12 mo_tfa_title">
-                        <center><?php echo Text::_('COM_MINIORANGE_INVOKEOOE');?></center>
-                    </div>
-                    <div class="mo_boot_col-sm-12">
-                        <?php
-                        if(!empty($msg)){
-                            ?>
-                            <div class="mo2f-message <?php echo $msgType; ?>"><center><?php echo $msg;?></center></div>
-                            <?php
-                        }
-                        ?>
-                    </div>
+	$row = commonUtilitiesTfa::getMoTfaUserDetails($uid);
+	$email = '';
 
-                    <div class="mo_boot_col-sm-12">
-                        <form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateEmail'); ?>">
-                            <div class="mo_boot_row">
-                                <div class="mo_boot_col-lg-4 mo_boot_col-sm-12">
-                                    <label><strong><?php echo Text::_('COM_MINIORANGE_EMAIL');?></strong></label>
-                                </div>
-                                <div class="mo_boot_col-lg-8 mo_boot_col-sm-12">
-                                    <input type="email" class="input mo_boot_form-control mo_tfa_cursor" name="miniorange_registered_email" value="<?php echo $email; ?>" placeholder="<?php echo Text::_('COM_MINIORANGE_EMAIL');?>" required readonly/>
-                                </div>
-                            </div>
-                            <div class="mo_boot_row mo_boot_mt-3">
-                                <div class="mo_boot_col-sm-12">
+	if (is_array($row) && isset($row['email']))
+	{
+		$email = $row['email'];
+	}
+
+	$messageHtml = moTfaSimpleMessageHtml($msg, $msgType);
+
+	?>
+	<div class="container-fluid mo_boot_text-center mo_tfa_container">
+
+				<div class="mo_boot_row mo_tfa_main mo_tfa_custom mo_boot_mo_boot_col-sm-4 mo_boot_offset-sm-4 ">
+					<div class="mo_boot_col-sm-12 mo_tfa_title">
+						<center><?php echo Text::_('COM_MINIORANGE_INVOKEOOE'); ?></center>
+					</div>
+					<div class="mo_boot_col-sm-12">
+						<?php echo $messageHtml; ?>
+					</div>
+
+					<div class="mo_boot_col-sm-12">
+						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateEmail'); ?>">
+							<div class="mo_boot_row">
+								<div class="mo_boot_col-lg-4 mo_boot_col-sm-12">
+									<label><strong><?php echo Text::_('COM_MINIORANGE_EMAIL');?></strong></label>
+								</div>
+								<div class="mo_boot_col-lg-8 mo_boot_col-sm-12">
+									<input type="email" class="input mo_boot_form-control mo_tfa_cursor" name="miniorange_registered_email" value="<?php echo $email; ?>" placeholder="<?php echo Text::_('COM_MINIORANGE_EMAIL');?>" required readonly/>
+								</div>
+							</div>
+							<div class="mo_boot_row mo_boot_mt-3">
+								<div class="mo_boot_col-sm-12">
 									<input type="button" onclick="previousStep()" name="Start_registration" class="mo_boot_btn mo_boot_btn-reset" value="<?php echo Text::_('COM_MINIORANGE_BACK');?>"  />
-                                    <input type="submit"  name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VAL_NEXT');?>" />
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-           
-    </div>
-    <form name="fback" method="post" id="stepValidateBackupCodeBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.backValidateBackup'); ?>">
-    </form>
-    <form name="fback" method="post" id="stepThreeBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.gotoPreviousStep'); ?>">
-    </form>
+									<input type="submit"  name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VAL_NEXT');?>" />
+								</div>
+							</div>
+						</form>
+					</div>
+				</div>
+
+	</div>
+	<form name="fback" method="post" id="stepValidateBackupCodeBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.backValidateBackup'); ?>">
+	</form>
+	<form name="fback" method="post" id="stepThreeBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.gotoPreviousStep'); ?>">
+	</form>
 	<script type="text/javascript">
-        function previousStep(){
-            document.getElementById('stepThreeBack').submit();
-        }
-    </script>  
-    <?php
+		function previousStep(){
+			document.getElementById('stepThreeBack').submit();
+		}
+	</script>
+	<?php
 }
 
 function validateEmail($msg, $msgType)
 {
 	$settings = commonUtilitiesTfa::getTfaSettings();
 	$active_tfa_methods = $settings['activeMethods'];
-	$active_tfa_methods = json_decode($active_tfa_methods, TRUE);
-	$count= count($active_tfa_methods);
-	$tfa_ooe=in_array( "OOE" ,$active_tfa_methods );
-    ?>
-    <div class="container-fluid mo_boot_text-center mo_tfa_container">
-        <div class="mo_boot_col-sm-5 mo_boot_offset-sm-3 ">
-                <div class="mo_boot_row mo_tfa_main mo_tfa_custom ">
-                    <div class="mo_boot_col-sm-12 mo_tfa_title">
-                        <center><?php echo Text::_('COM_MINIORANGE_EMAIL_VALIDATE');?></center>
-                    </div>
-                    <div class="mo_boot_col-sm-12">
-                        <?php
-                        if(!empty($msg)){
-                            ?>
-                            <div class=" mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><center class="mo_tfa_red"><?php echo $msg;?></center></div>
-                            <?php
-                        }
-                        ?>
-                    </div>
-                    <div class="mo_boot_col-sm-12 mo_boot_mt-2">
-                        <form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateOOE'); ?>">
-                            <div class="mo_boot_row">
-                                <div class="mo_boot_col-sm-10  mo_boot_text-left mo_boot_ms-5">
-                                    <label class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_PASSCODE1');?></label>
-                                </div>
+	$active_tfa_methods = json_decode($active_tfa_methods, true);
+	$count = count($active_tfa_methods);
+	$tfa_ooe = in_array('OOE', $active_tfa_methods);
+	$messageHtml = moTfaAlertMessageHtml($msg, $msgType);
+	?>
+	<div class="container-fluid mo_boot_text-center mo_tfa_container">
+		<div class="mo_boot_col-sm-5 mo_boot_offset-sm-3 ">
+				<div class="mo_boot_row mo_tfa_main mo_tfa_custom ">
+					<div class="mo_boot_col-sm-12 mo_tfa_title">
+						<center><?php echo Text::_('COM_MINIORANGE_EMAIL_VALIDATE');?></center>
+					</div>
+					<div class="mo_boot_col-sm-12">
+						<?php echo $messageHtml; ?>
+					</div>
+					<div class="mo_boot_col-sm-12 mo_boot_mt-2">
+						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateOOE'); ?>">
+							<div class="mo_boot_row">
+								<div class="mo_boot_col-sm-10  mo_boot_text-left mo_boot_ms-5">
+									<label class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_PASSCODE1');?></label>
+								</div>
 							</div>
 							<div class="mo_boot_row">
-                                <div class="mo_boot_col-sm-10 mo_boot_m-2">
-                                    <input type="text" class="input mo_boot_form-control mo_tfa_text mo_boot_ms-5" name="Passcode" value="" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" autofocus required />
-                                </div>
-                            </div>
-                            <div class="mo_boot_row mo_boot_mt-3">
-                                <div class="mo_boot_col-sm-12 mo_boot_text-right">
-                                    <input type="button" onclick="previousStep()" name="Start_registration" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_BACK');?>" formnovalidate  />
-                                    <input type="submit"  name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_text mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VERIFY_NEXT');?>"  />
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-        </div>
-    </div>
-    <form name="fback" method="post" id="navigateToBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.gotoPreviousStep'); ?>">
-    </form>
+								<div class="mo_boot_col-sm-10 mo_boot_m-2">
+									<input type="text" class="input mo_boot_form-control mo_tfa_text mo_boot_ms-5" name="Passcode" value="" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" autofocus required />
+								</div>
+							</div>
+							<div class="mo_boot_row mo_boot_mt-3">
+								<div class="mo_boot_col-sm-12 mo_boot_text-right">
+									<input type="button" onclick="previousStep()" name="Start_registration" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_BACK');?>" formnovalidate  />
+									<input type="submit"  name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_text mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VERIFY_NEXT');?>"  />
+								</div>
+							</div>
+						</form>
+					</div>
+				</div>
+		</div>
+	</div>
+	<form name="fback" method="post" id="navigateToBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.gotoPreviousStep'); ?>">
+	</form>
 	<form name="fback" method="post" id="navigateToBack1" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
-    </form>
-    <script type="text/javascript">
-        function previousStep(){
-			var x = "<?php echo"$tfa_ooe"?>";
-			var count = "<?php echo "$count"?>";
+	</form>
+	<script type="text/javascript">
+		function previousStep(){
+			var x = "<?php echo $tfa_ooe ? 'true' : 'false'; ?>";
+			var count = "<?php echo $count; ?>";
 			if(x==true && count==1){
 				document.getElementById('navigateToBack1').submit();
 			}
 			else{
 				document.getElementById('navigateToBack').submit();
 			}
-        }
-    </script>
-    <?php
+		}
+	</script>
+	<?php
 }
 
-function moTfaInvalid($msg,$msgType){
+function moTfaInvalid($msg, $msgType)
+{
 	echo '<html><body bgcolor="#FFFFFF"></body></html>';
 	exit();
 }
 
 function renderBackupCode()
 {
-    $random_string = commonUtilitiesTfa::generateBackupCodes();
-    renderGenerateBackupCodeUI($random_string);
+	$random_string = commonUtilitiesTfa::generateBackupCodes();
+	renderGenerateBackupCodeUI($random_string);
 }
 
 function renderGenerateBackupCodeUI($random_string)
 {
-    $backup_codes = implode(',', $random_string);
-    commonUtilitiesTfa::saveInFile($backup_codes);
+	$backup_codes = implode(',', $random_string);
+	commonUtilitiesTfa::saveInFile($backup_codes);
+	$codesHtml = '';
 
-    ?>
+	foreach ($random_string as $key => $value)
+	{
+		$codesHtml .= '<tr><div class="mo_boot_col-sm-6 mo_boot_text-center">'
+			. '<p class="mo_tfa_text"><i class="fas fa-key"></i>&nbsp;&nbsp;' . $value . '</p></div></tr>';
+	}
 
-    <div class="container-fluid mo_boot_text-center mo_tfa_container ">
-        <div class="mo_boot_row">
-            <div class="mo_boot_col-sm-5 mo_boot_offset-sm-3">
-                <div class="mo_boot_row mo_tfa_main mo_tfa_custom">
-                    <div class="mo_boot_col-sm-12 mo_tfa_title">
-                        <?php echo Text::_('COM_MINIORANGE_BACKUP_DOWNLOAD');?><hr>
-                    </div>
-					
-                    <div class="mo_boot_col-sm-11  mo_boot_alert-secondary mo_boot_mx-4 mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_BACKUP_DESC');?></div>
+	?>
 
-                    <div class="mo_boot_col-sm-12">
-                        <form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.stepFiveSubmitForBackupCode'); ?>">
-                            <div class="mo_boot_row mo_boot_mt-3">
-                                <div class="mo_boot_col-sm-12">
-                                    <div class="mo_boot_row mo_boot_mt-3">
-									
-										
-											<?php
-                                            foreach ($random_string as $key => $value){
-                                                ?>
-                                                <tr>
-                                                    <div class="mo_boot_col-sm-6 mo_boot_text-center">
-                                                    <p class="mo_tfa_text"><i class="fas fa-key"></i>&nbsp;&nbsp;<?php echo $value ?></p>
-											</div>
-                                                </tr>
-                                            <?php }
-                                            ?>
-                                    </div>
-                                    <div class="mo_boot_row mo_boot_mt-3">
-                                        <div class="mo_boot_col-sm-12 ">
-                                            <input type="hidden" id="postId" name="backup_codes_values" value="<?php echo $backup_codes ?>" />
+	<div class="container-fluid mo_boot_text-center mo_tfa_container ">
+		<div class="mo_boot_row">
+			<div class="mo_boot_col-sm-5 mo_boot_offset-sm-3">
+				<div class="mo_boot_row mo_tfa_main mo_tfa_custom">
+					<div class="mo_boot_col-sm-12 mo_tfa_title">
+						<?php echo Text::_('COM_MINIORANGE_BACKUP_DOWNLOAD');?><hr>
+					</div>
+
+					<div class="mo_boot_col-sm-11  mo_boot_alert-secondary mo_boot_mx-4 mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_BACKUP_DESC');?></div>
+
+					<div class="mo_boot_col-sm-12">
+						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.stepFiveSubmitForBackupCode'); ?>">
+							<div class="mo_boot_row mo_boot_mt-3">
+								<div class="mo_boot_col-sm-12">
+									<div class="mo_boot_row mo_boot_mt-3">
+
+											<?php echo $codesHtml; ?>
+									</div>
+									<div class="mo_boot_row mo_boot_mt-3">
+										<div class="mo_boot_col-sm-12 ">
+											<input type="hidden" id="postId" name="backup_codes_values" value="<?php echo $backup_codes ?>" />
 											<a class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_text"
-                                               href="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&download_backup_code=downloadbkpcode'); ?>" >
+											   href="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&download_backup_code=downloadbkpcode'); ?>" >
 											   <?php echo Text::_('COM_MINIORANGE_DOWNLOAD_CODES');?></a>
-                                            <button type="submit" name="Start_registration"  class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_FINISH');?></button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <style>
-     
-    </style>
-    
-    <?php
+											<button type="submit" name="Start_registration"  class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_FINISH');?></button>
+										</div>
+									</div>
+								</div>
+							</div>
+						</form>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<style>
+
+	</style>
+
+	<?php
 }
 
 function validateBackupCode($msg, $msgType)
 {
-    if($msgType != 'mo2f-message-error'){
-        $msg = Text::_('COM_MINIORANGE_MSG');
-    }
-    ?>
-    <div class="container-fluid mo_boot_text-center mo_tfa_container">
-        <div class="mo_boot_row">
-            <div class="mo_boot_col-sm-4 mo_boot_offset-sm-4">
-                <div class="mo_boot_row  mo_tfa_main mo_tfa_custom">
-                    <div class="mo_boot_col-sm-12 mo_tfa_title mo_tfa_border" >
-                        <span><center><?php echo Text::_('COM_MINIORANGE_VALIDATE_CODES');?></center></span>
-                    </div>
-                  
-                    <div class="mo_boot_col-sm-12  mo_boot_mt-3">
-                        <form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateBackupCodes'); ?>">
-                            <div class="mo_boot_row mo_boot_mb-3">
+	if ($msgType != 'mo2f-message-error')
+	{
+		$msg = Text::_('COM_MINIORANGE_MSG');
+	}
+
+	$messageHtml = moTfaAlertMessageHtml($msg, $msgType);
+	?>
+	<div class="container-fluid mo_boot_text-center mo_tfa_container">
+		<div class="mo_boot_row">
+			<div class="mo_boot_col-sm-4 mo_boot_offset-sm-4">
+				<div class="mo_boot_row  mo_tfa_main mo_tfa_custom">
+					<div class="mo_boot_col-sm-12 mo_tfa_title mo_tfa_border" >
+						<span><center><?php echo Text::_('COM_MINIORANGE_VALIDATE_CODES');?></center></span>
+					</div>
+
+					<div class="mo_boot_col-sm-12  mo_boot_mt-3">
+						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateBackupCodes'); ?>">
+							<div class="mo_boot_row mo_boot_mb-3">
 								<div class="mo_boot_col-sm-12">
-									<?php
-									if(!empty($msg)){
-										Log::add(' validateBackupCode error', Log::INFO, 'tfa');
-										?>
-										<div class=" mo_boot_p-1 mo_tfa_text <?php echo ($msgType=='mo2f-message-status') ? ' mo_boot_alert-secondary' : 'alert-danger mo_tfa_red'; ?>" ><center><?php echo $msg;?></center></div>
-										<?php
-									}
-									?>
+									<?php echo $messageHtml; ?>
 								</div>
 							</div>
 							<div class="mo_boot_row">
-                                <div class="mo_boot_col-sm-12">
-                                    <input type="text" class="input mo_boot_form-control mo_tfa_text"  name="backup_code_value" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_CODE');?>" required/>
-                                </div>
-                                <div class="mo_boot_col-sm-12 mo_boot_mt-3">
-                                    <input type="submit"  name="validate_backup_code" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_text"  value="<?php echo Text::_('COM_MINIORANGE_VALIDATE');?>"  />
-                                    <input type="button" onclick="previousStep()" name="step_Back" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text"  value="<?php echo Text::_('COM_MINIORANGE_CANCEL');?>" formnovalidate  />
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+								<div class="mo_boot_col-sm-12">
+									<input type="text" class="input mo_boot_form-control mo_tfa_text"  name="backup_code_value" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_CODE');?>" required/>
+								</div>
+								<div class="mo_boot_col-sm-12 mo_boot_mt-3">
+									<input type="submit"  name="validate_backup_code" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_text"  value="<?php echo Text::_('COM_MINIORANGE_VALIDATE');?>"  />
+									<input type="button" onclick="previousStep()" name="step_Back" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text"  value="<?php echo Text::_('COM_MINIORANGE_CANCEL');?>" formnovalidate  />
+								</div>
+							</div>
+						</form>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
 	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
-    </form>
+	</form>
 	<script type="text/javascript">
-        function previousStep(){
-            document.getElementById('stepTwoBack').submit();
-        }
-    </script> 
-    <?php
+		function previousStep(){
+			document.getElementById('stepTwoBack').submit();
+		}
+	</script>
+	<?php
 }
 
 
-function showStep1($info,$msg='',$msgType=''){
-	
+function showStep1($info, $msg = '', $msgType = '')
+{
 	$uid = $info['whoStarted']->id;
 	$row = commonUtilitiesTfa::getMoTfaUserDetails($uid);
 	$email = $info['whoStarted']->email;
-	if(is_array($row) && isset($row['email'])){
-		$email=$row['email'];
+
+	if (is_array($row) && isset($row['email']))
+	{
+		$email = $row['email'];
 	}
+
 	$settings = commonUtilitiesTfa::getTfaSettings();
-	
-    ?>
+	$messageHtml = moTfaSimpleMessageHtml($msg, $msgType);
+	$showSkipTfa = is_null($row) && isset($settings['skip_tfa_for_users']) && $settings['skip_tfa_for_users'] == 1;
+	$skipTfaButtonHtml = '';
+
+	if ($showSkipTfa)
+	{
+		$skipTfaButtonHtml = '<input type="button" onclick="skip_tfa_inline_registration()" name="mo_skip_tfa" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" id="SkipTfaButton" value="' . Text::_('COM_MINIORANGE_SKIP2FA') . '"  />';
+	}
+
+	?>
 	<div class="container-fluid mo_boot_text-center mo_tfa_container">
 		<div class="mo_boot_row">
 			<div class="mo_boot_col-sm-4 mo_boot_offset-sm-4">
@@ -855,21 +1073,15 @@ function showStep1($info,$msg='',$msgType=''){
 						<center><?php echo Text::_('COM_MINIORANGE_STEP1');?></center>
 					</div>
 					<div class="mo_boot_col-sm-12">
-						<?php 
-							if(!empty($msg)){
-								?>
-								<div class="mo2f-message <?php echo $msgType; ?>"><center><?php echo $msg;?></center></div>
-								<?php
-							}
-						?>
+						<?php echo $messageHtml; ?>
 					</div>
 					<div class="mo_boot_col-sm-12">
 						<p>
 						<?php echo Text::_('COM_MINIORANGE_STEP1_DESC');?>
 						</p>
-					</div> 
+					</div>
 					<div class="mo_boot_col-sm-12">
-						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.testing'); ?>"> 
+						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.testing'); ?>">
 							<div class="mo_boot_row">
 								<div class="mo_boot_col-lg-4 mo_boot_col-sm-12">
 									<label><strong><?php echo Text::_('COM_MINIORANGE_EMAIL');?>:</strong></label>
@@ -883,13 +1095,8 @@ function showStep1($info,$msg='',$msgType=''){
 								<div class="mo_boot_col-sm-12">
 									<input type="submit"  name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_REGISTER');?>"  />
 									<input type="button" onclick="previousStep()" name="cancel_registration" class="mo_boot_btn btn-danger" value="<?php echo Text::_('COM_MINIORANGE_CANCEL');?>"  />
-                                    <?php if (is_null($row) && isset($settings['skip_tfa_for_users']) && $settings['skip_tfa_for_users'] == 1 ) {
-                                        ?>
-                                        <input type="button" onclick="skip_tfa_inline_registration()" name="mo_skip_tfa" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" id="SkipTfaButton" value="<?php echo Text::_('COM_MINIORANGE_SKIP2FA');?>"  />
-										<?php
-                                    }
-                                    ?>
-                                </div>
+									<?php echo $skipTfaButtonHtml; ?>
+								</div>
 							</div>
 						</form>
 					</div>
@@ -897,8 +1104,8 @@ function showStep1($info,$msg='',$msgType=''){
 			</div>
 		</div>
 	</div>
-    <form name="fback" method="post" id="stepValidateBackupCodeBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.backValidateBackup'); ?>">
-    </form>
+	<form name="fback" method="post" id="stepValidateBackupCodeBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.backValidateBackup'); ?>">
+	</form>
 	<form name="fback" method="post" id="stepOneBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
 	</form>
 	<script type="text/javascript">
@@ -908,20 +1115,22 @@ function showStep1($info,$msg='',$msgType=''){
 	</script>
 
 
-    <form name="skip_tfa_button" method="post" id="skipTfa" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.skipTwoFactor'); ?>">
-    </form>
+	<form name="skip_tfa_button" method="post" id="skipTfa" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.skipTwoFactor'); ?>">
+	</form>
 	<script type="text/javascript">
-        function skip_tfa_inline_registration(){
-            jQuery('#2fa_skip').attr('value','yes');
-            document.getElementById('skipTfa').submit();
-        }
+		function skip_tfa_inline_registration(){
+			jQuery('#2fa_skip').attr('value','yes');
+			document.getElementById('skipTfa').submit();
+		}
 
-    </script>
+	</script>
 
 	<?php
 }
 
-function showStep2($msg='',$msgType=''){
+function showStep2($msg = '', $msgType = '')
+{
+	$messageHtml = moTfaSimpleMessageHtml($msg, $msgType);
 	?>
 	<div class="container-fluid mo_boot_text-center mo_tfa_container">
 		<div class="mo_boot_row">
@@ -931,13 +1140,7 @@ function showStep2($msg='',$msgType=''){
 						<center><?php echo Text::_('COM_MINIORANGE_STEP2');?></center>
 						</div>
 					<div class="mo_boot_col-sm-12">
-						<?php 
-							if(!empty($msg)){
-								?>
-								<div class="mo2f-message <?php echo $msgType; ?>"><center><?php echo $msg;?></center></div>
-								<?php
-							}
-						?> 
+						<?php echo $messageHtml; ?>
 					</div>
 					<div class="mo_boot_col-sm-12">
 					<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.pageTwoSubmit'); ?>">
@@ -946,7 +1149,7 @@ function showStep2($msg='',$msgType=''){
 									<label><?php echo Text::_('COM_MINIORANGE_PASSCODE1');?></label>
 								</div>
 								<div class=" mo_boot_col-lg-7 mo_boot_col-sm-12">
-									<input type="text" class="input mo_boot_form-control" name="Passcode" value="" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" autofocus required />		  
+									<input type="text" class="input mo_boot_form-control" name="Passcode" value="" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" autofocus required />
 								</div>
 							</div>
 							<div class="mo_boot_row mo_boot_mt-3">
@@ -961,7 +1164,7 @@ function showStep2($msg='',$msgType=''){
 			</div>
 		</div>
 	</div>
-	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineTwo'); ?>">			
+	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineTwo'); ?>">
 	</form>
 	<script type="text/javascript">
 		function previousStep(){
@@ -971,16 +1174,37 @@ function showStep2($msg='',$msgType=''){
 	<?php
 }
 
-function showStep3($msg='',$msgType=''){
-
+function showStep3($msg = '', $msgType = '')
+{
 	$settings = commonUtilitiesTfa::getTfaSettings();
 	$session = Factory::getSession();
-    $info = $session->get('motfa');
+	$info = $session->get('motfa');
 	$uid = $info['inline']['whoStarted']->id;
 	$row = commonUtilitiesTfa::getMoTfaUserDetails($uid);
-	$status_motfa=isset($row['status_of_motfa'])?$row['status_of_motfa']:"";
+	$status_motfa = isset($row['status_of_motfa']) ? $row['status_of_motfa'] : '';
+	$authenticatorMethods = array('google', 'MA', 'AA', 'LPA', 'DUO');
+	$details = commonUtilitiesTfa::getCustomerDetails();
+	$active2FAs = commonUtilitiesTfa::getActive2FAMethods();
+	$methodOptionsHtml = moTfaGetActive2faOptionsHtml($active2FAs, $details, $authenticatorMethods);
+	$showSkipTfa = isset($settings['skip_tfa_for_users']) && $settings['skip_tfa_for_users'] == 1;
+	$skipTfaButtonHtml = '';
 
-    ?>
+	if ($showSkipTfa)
+	{
+		$skipTfaButtonHtml = '<button type="button" onclick="skip_tfa_inline_registration()" name="mo_skip_tfa" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mo_tfa_dark_site" id="SkipTfaButton" >' . Text::_('COM_MINIORANGE_SKIP2FA') . ' </button>';
+	}
+
+	if (!empty($msg))
+	{
+		$errorClass = ($msgType == 'mo2f-message-error') ? 'alert-danger mo_tfa_red' : ' alert-info';
+		$stepMessageHtml = '<div class=" mo_boot_p-1 mo_tfa_text ' . $errorClass . '"><center>' . $msg . '</center></div>';
+	}
+	else
+	{
+		$stepMessageHtml = '<div class=" mo_boot_p-1 mo_tfa_text alert-info"><center>Select a method to setup as your Second Factor Authentication </center></div>';
+	}
+
+	?>
 	<div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_dark_site">
 		<div class="mo_boot_row">
 			<div class="mo_boot_col-sm-4 mo_boot_offset-sm-4" >
@@ -989,21 +1213,7 @@ function showStep3($msg='',$msgType=''){
 						<center><?php echo Text::_('COM_MINIORANGE_STEP3');?></center>
 					</div>
 					<div class="mo_boot_col-sm-12">
-						<?php 
-							if(!empty($msg)){
-								Log::add(' showstep3 error', Log::INFO, 'tfa');
-							?>
-							<div class=" mo_boot_p-1 mo_tfa_text <?php echo($msgType=='mo2f-message-error') ? 'alert-danger mo_tfa_red':' alert-info' ?>"><center><?php echo $msg;?></center></div>
-							<?php
-							}
-							else
-							{
-								?>
-									<div class=" mo_boot_p-1 mo_tfa_text alert-info"><center>Select a method to setup as your Second Factor Authentication </center></div>
-								<?php
-							}
-							$active2FAs = commonUtilitiesTfa::getActive2FAMethods();
-						?>
+						<?php echo $stepMessageHtml; ?>
 					</div>
 					<div class="mo_boot_col-sm-12">
 						<form name="f" method="post" id="2fa_methods" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.thirdStepSubmit'); ?>">
@@ -1013,36 +1223,15 @@ function showStep3($msg='',$msgType=''){
 								</div>
 								<div class='mo_boot_col-sm-8 mo_boot_m-2  '>
 									<select class ="mo_boot_form-control mo_tfa_text mo_tfa_dark_site" name="miniorangetfa_method" id="miniorangetfa_method">
-									<?php
-                                        $authenticatorMethods = ['google', 'MA', 'AA', 'LPA', 'DUO'];
-                                        $details = commonUtilitiesTfa::getCustomerDetails();
-                                        
-                                        foreach ($active2FAs as $key=>$value) {
-                                            if($value['active']) {
-                                                if(empty($details['license_type'])) {
-                                                    // For demo account, only show authenticator methods
-                                                    if(in_array($key, $authenticatorMethods)) {
-                                                        echo "<option class='mo_tfa_text mo_tfa_dark_site' value='".$key."'>".$value['name']."</option>";
-                                                    }
-                                                } else {
-                                                    // For premium accounts, show all methods
-                                                    echo "<option class='mo_tfa_text mo_tfa_dark_site' value='".$key."'>".$value['name']."</option>";
-                                                }
-                                            }
-                                        }
-	                                ?>
+									<?php echo $methodOptionsHtml; ?>
 									</select>
 								</div>
 							</div>
 							<div class="mo_boot_row mo_boot_mt-3">
 								<div class="mo_boot_col-sm-12 mo_boot_text-right">
 									<input type ="button" onclick="backToStep1()" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text mr-1"value="<?php echo Text::_('COM_MINIORANGE_BACK');?>" />
-					  				<input type="submit" name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mr-3 mo_tfa_dark_site"value="<?php echo Text::_('COM_MINIORANGE_SELECT_METHOD');?>"  />
-									<?php if ( isset($settings['skip_tfa_for_users']) && $settings['skip_tfa_for_users'] == 1  ) {
-                                    ?> 
-                                    <button type="button" onclick="skip_tfa_inline_registration()" name="mo_skip_tfa" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mo_tfa_dark_site" id="SkipTfaButton" ><?php echo Text::_('COM_MINIORANGE_SKIP2FA');?> </button>
-										<?php
-                                    }?>
+									<input type="submit" name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mr-3 mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_SELECT_METHOD');?>"  />
+									<?php echo $skipTfaButtonHtml; ?>
 								</div>
 							</div>
 						</form>
@@ -1053,55 +1242,60 @@ function showStep3($msg='',$msgType=''){
 	</div>
 
 	<form name="fback" method="post" id="mo_skip_email" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>"></form>
-  
+
 	<form name="skip_tfa_button" method="post" id="skipTfa" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.skipTwoFactor'); ?>">
-    </form>
-    <script type="text/javascript">
-		
+	</form>
+	<script type="text/javascript">
+
 		function backToStep1() {
 
 				document.getElementById('mo_skip_email').submit();
-		
-        }
-        function skip_tfa_inline_registration(){
-			jQuery('#2fa_skip').attr('value','yes');
-            document.getElementById('skipTfa').submit();
-        }
 
-    </script>
+		}
+		function skip_tfa_inline_registration(){
+			jQuery('#2fa_skip').attr('value','yes');
+			document.getElementById('skipTfa').submit();
+		}
+
+	</script>
 
 	<?php
 }
 
-function showStep4($msg='',$msgType=''){
-
+function showStep4($msg = '', $msgType = '')
+{
 	$session = Factory::getSession();
-
 	$info = $session->get('motfa');
-	$tfa_method=$info['stepThreeMethod'];
-	
-    $juserId = $session->get('juserId');
-
+	$tfa_method = $info['stepThreeMethod'];
+	$juserId = $session->get('juserId');
 	$uid = isset($info['inline']['whoStarted']->id) ? $info['inline']['whoStarted']->id : $juserId;
 	$row = commonUtilitiesTfa::getMoTfaUserDetails($uid);
 	$settings = commonUtilitiesTfa::getTfaSettings();
-
 	$active_tfa_methods = $settings['activeMethods'];
 	$active_tfa_methods = trim($active_tfa_methods, '[]');
-	
-	$methods= str_replace(['"'],"",$active_tfa_methods);
-	$count = count(explode(",",$methods));
-	
-	$phone='';
-	
-	if(is_array($row) && isset($row['phone']) && !empty($row['phone'])){
-		$phone=$row['phone'];
+	$methods = str_replace(array('"'), '', $active_tfa_methods);
+	$count = count(explode(',', $methods));
+	$phone = '';
+
+	if (is_array($row) && isset($row['phone']) && !empty($row['phone']))
+	{
+		$phone = $row['phone'];
 	}
 	else
 	{
-		$Phone = commonUtilitiesTfa:: __getDBProfileValues($uid,'profile.phone');
-		$Phone = isset($Phone)?$Phone:'';
-		$phone = str_replace(['"'],"",$Phone);
+		$Phone = commonUtilitiesTfa::__getDBProfileValues($uid, 'profile.phone');
+		$Phone = isset($Phone) ? $Phone : '';
+		$phone = str_replace(array('"'), '', $Phone);
+	}
+
+	if (!empty($msg))
+	{
+		$stepMessageHtml = moTfaAlertMessageHtml($msg, $msgType);
+	}
+	else
+	{
+		$defaultMsg = ($tfa_method == 'OOS') ? Text::_('COM_MINIORANGE_TFA_PHONE') : Text::_('COM_MINIORANGE_TFA_MSG_SMS_EMAIL');
+		$stepMessageHtml = '<div class=" mo_boot_p-1 alert-info mo_tfa_text"><center>' . $defaultMsg . '</center></div>';
 	}
 
 	?>
@@ -1113,38 +1307,25 @@ function showStep4($msg='',$msgType=''){
 						<center><?php echo Text::_('COM_MINIORANGE_STEP4');?></center>
 					</div>
 					<div class="mo_boot_col-sm-12">
-						<?php
-						if(!empty($msg))
-						{
-							?>
-							<div class=" mo_boot_p-1  mo_tfa_text <?php echo ($msgType=='mo2f-message-status') ? ' mo_boot_alert-secondary' : 'alert-danger mo_tfa_red'; ?>" ><center><?php echo $msg;?></center></div>
-							<?php
-						}
-						else
-						{
-							?>
-							<div class=" mo_boot_p-1 alert-info mo_tfa_text"><center><?php echo ($tfa_method=='OOS')? Text::_('COM_MINIORANGE_TFA_PHONE') : Text::_('COM_MINIORANGE_TFA_MSG_SMS_EMAIL'); ?></center></div>
-							<?php
-						}
-						?>
-						</div> 
+						<?php echo $stepMessageHtml; ?>
+						</div>
 					<div class="mo_boot_col-sm-12">
-                        <input type="hidden" id="next_page" value="0">
-                        <form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.pageFourAndHAlf'); ?>"> 
+						<input type="hidden" id="next_page" value="0">
+						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.pageFourAndHAlf'); ?>">
 							<div class="mo_boot_row mo_boot_mt-3  mo_boot_text-left mo_tfa_methods">
 								<div class="mo_boot_col-sm-12">
 									<label class="mo_tfa_text "><?php echo Text::_('COM_MINIORANGE_PHONE');?>:</label>
 								</div>
-							
-							
+
+
 								<div class=" mo_boot_col-sm-7">
 									<input type="tel" required class="input mo_tfa_query_phone mo_boot_form-control mo_tfa_text mo_boot_mt-2" id="mo_tfa_query_phone" name="phone" pattern="[\+]\d{11,14}|[\+]\d{1,4}([\s]{0,1})(\d{0}|\d{9,10})" value="<?php echo $phone;?>" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PHONE');?>" autofocus />
 								</div>
-							
-							
+
+
 								<div class="mo_boot_col-sm-4">
 									<input type="submit"  name="sendOtpBtn" class="mo_boot_btn mo_boot_btn-primary   mo_btn_custom mo_tfa_text mo_tfa_otp_btn mo_boot_mt-2 mo_tfa_dark_site"id="send_otp_btn" value="<?php echo Text::_('COM_MINIORANGE_SEND_OTP');?>"  />
-                                </div>
+								</div>
 							</div>
 							<div class="mo_boot_row mo_boot_mt-3  mo_boot_text-left mo_tfa_methods">
 								<div class="mo_boot_col-sm-12">
@@ -1162,23 +1343,23 @@ function showStep4($msg='',$msgType=''){
 							</div>
 						</form>
 						<form name="f" method="post" id="moStepFourNextForm" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.pageFourValidatePasscode'); ?>">
-					  		<input type="hidden" id="moHiddenPasscode" name="Passcode" value="" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" autofocus />
-					  	</form>
+							  <input type="hidden" id="moHiddenPasscode" name="Passcode" value="" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" autofocus />
+						  </form>
 					</div>
 				</div>
 			</div>
 		</div>
 	</div>
-	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFour'); ?>">			
+	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFour'); ?>">
 	</form>
-	<form name="fback" method="post" id="stepTwoBack1" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">			
+	<form name="fback" method="post" id="stepTwoBack1" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
 	</form>
 
 	<script type="text/javascript">
 		function backToStep2(){
-			var count = "<?php echo "$count"?>";
-			var method = "<?php echo "$methods"?>";
-			if( count==1  && method!= 'ALL'){
+			var count = "<?php echo $count; ?>";
+			var method = "<?php echo $methods; ?>";
+			if (count == 1 && method != 'ALL') {
 				document.getElementById('stepTwoBack1').submit();
 			}
 			else{
@@ -1194,17 +1375,16 @@ function showStep4($msg='',$msgType=''){
 	<?php
 }
 
-function showStep5(){
-	$options=commonUtilitiesTfa::getKbaQuestions();
-    $session = Factory::getSession();
-    $isChange2FAEnabled = $session->get('change2FAEnabled');
-    $tfaSettings = commonUtilitiesTfa::getMoTfaSettings();
-    
-    $invokeOOE = $session->get('ooe_for_change_2fa');
-        $step = Text::_('COM_MINIORANGE_STEP ');
-  
+function showStep5()
+{
+	$options = commonUtilitiesTfa::getKbaQuestions();
+	$session = Factory::getSession();
+	$isChange2FAEnabled = $session->get('change2FAEnabled');
+	$tfaSettings = commonUtilitiesTfa::getMoTfaSettings();
+	$invokeOOE = $session->get('ooe_for_change_2fa');
+	$step = Text::_('COM_MINIORANGE_STEP ');
 
-    ?>
+	?>
 	<div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_google_auth">
 		<div class="mo_boot_row">
 			<div class="mo_boot_col-sm-6 mo_boot_offset-sm-3">
@@ -1259,7 +1439,7 @@ function showStep5(){
 									</div>
 									<div class="mo_boot_row mo_boot_mt-3">
 										<div class="mo_boot_col-sm-12">
-											
+
 											<input type="submit"  name="Start_registration" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VERIFY_NEXT');?>"  />
 										</div>
 									</div>
@@ -1273,117 +1453,115 @@ function showStep5(){
 	</div>
 	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFive'); ?>">
 	</form>
-	
+
 	<?php
 }
 
-function configureApp($name,$msg='',$msgType='')
-{   
-	$session=Factory::getSession();
+function configureApp($name, $msg = '', $msgType = '')
+{
+	$session = Factory::getSession();
 	$info = $session->get('motfa');
 	$current_user = isset($info['inline']['whoStarted']) ? $info['inline']['whoStarted'] : '';
-	
-	// Clear any old Google Authenticator data
 	$session->clear('googleInfo');
-	
 	$email = $current_user->email;
-	Log::add('Configuring app for user: ' . $email, Log::INFO, 'TFA');
-
 	$settings = commonUtilitiesTfa::getTfaSettings();
 	$active_tfa_methods = $settings['activeMethods'];
 	$active_tfa_methods = trim($active_tfa_methods, '[]');
-	$methods= str_replace(['"'],"",$active_tfa_methods);
-	$count = count(explode(",",$methods));
-	
-	if(!isset($googleInfo)||is_null($googleInfo))
+	$methods = str_replace(array('"'), '', $active_tfa_methods);
+	$count = count(explode(',', $methods));
+	$googleInfo = $session->get('googleInfo');
+
+	if (!isset($googleInfo) || is_null($googleInfo))
 	{
-		$response=Mo_tfa_utilities::getAppQR($name,TRUE);
-		if ($response) {
-			$session->set('googleInfo',$response);
-			Log::add('Generated new QR code for user: ' . $email, Log::INFO, 'TFA');
-		} else {
-			Log::add('Failed to generate QR code for user: ' . $email, Log::ERROR, 'TFA');
+		$response = Mo_Tfa_Utilities::getAppQR($name, true);
+
+		if ($response)
+		{
+			$session->set('googleInfo', $response);
 		}
 	}
 	else
 	{
-		$response=$session->get('googleInfo');
+		$response = $session->get('googleInfo');
 	}
-	
-	$appName=array(
-			"google"=>"Google",
-			"MA"=>"Microsoft",
-			"AA"=>"Authy",
-			"LPA"=>"LastPass",
-			"DUO"=>"Duo",
-			"YK" => "Hardware",
-		);
-		
-    ?>
-    <div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_google_auth">
+
+	$appName = array(
+		'google' => 'Google',
+		'MA' => 'Microsoft',
+		'AA' => 'Authy',
+		'LPA' => 'LastPass',
+		'DUO' => 'Duo',
+		'YK' => 'Hardware',
+	);
+	$isHardware = ($appName[$name] == 'Hardware');
+	$configMessageClass = ($msgType == 'mo2f-message-status') ? ' alert-info' : ' alert-danger mo_tfa_red';
+	$configMessageText = ($msgType == 'mo2f-message-error' && !$isHardware) ? 'The passcode you entered is incorrect' : $msg;
+	$configMessageHtml = '';
+
+	if (!empty($msg))
+	{
+		$configMessageHtml = '<div class=" mo_boot_p-1 mo_tfa_text ' . $configMessageClass . '"><center>' . $configMessageText . '</center></div>';
+	}
+
+	if ($isHardware)
+	{
+		?>
+	<div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_google_auth">
 		<div class="mo_boot_row">
 			<div class="mo_boot_col-sm-4 mo_boot_offset-sm-4">
 				<div class="mo_boot_row mo_tfa_main mo_tfa_custom  mo_boot_mt-4">
 					<div class="mo_boot_col-sm-12 mo_tfa_title">
-						<center><?php echo Text::_('COM_MINIORANGE_CONFIGURE');?></center>
+						<center><?php echo Text::_('COM_MINIORANGE_CONFIGURE'); ?></center>
 					</div>
-					
-					<?php 
-					if($appName[$name] == 'Hardware'){
-					?>
 					<div class="mo_boot_col-sm-12">
-						<?php 
-						if(!empty($msg)){
-							Log::add(' configure app error', Log::INFO, 'tfa');
-							?>
-							<div class="mo_boot_col-sm-12">
-								<div class=" mo_boot_p-1 mo_tfa_text <?php echo($msgType=='mo2f-message-status') ? ' alert-info':' alert-danger mo_tfa_red' ?>"><center><?php echo $msg ?></center></div>
-							</div>
-							<?php
-						}
-					  	?>
+						<?php echo $configMessageHtml; ?>
 					</div>
 					<div class="mo_boot_col-sm-12  mo_boot_text-left my-2">
 						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.pageFourValidatePasscode'); ?>">
-                            <div class="mo_boot_row">
-                                <div class="mo_boot_col-sm-12">
-                                    <label class="mo_tfa_text"><strong>Hardware Token One time passcode :</strong></label>
-                                </div>
-                                <div class="mo_boot_col-sm-12">
-                                    <input type="text" class="input mo_boot_form-control mo_tfa_text mo_tfa_passcode"  name="mo_auth_token_textfield" value="" placeholder="Your passcode" autofocus required />
-                                </div>
-                            </div>
-                            <div class="mo_boot_row mo_boot_mt-3">
-                                <div class="mo_boot_col-sm-12 mo_tfa_back_btns" >
-                                    <input type="button" onclick="backToStep2()" name="Backto_registration" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text" value="<?php echo Text::_('COM_MINIORANGE_BACK');?>" formnovalidate  />
-                                    <input type="submit"  name="auth_token_submit" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VERIFY');?>"  />
-                                </div>
-                            </div>
-                        </form>
+							<div class="mo_boot_row">
+								<div class="mo_boot_col-sm-12">
+									<label class="mo_tfa_text"><strong>Hardware Token One time passcode :</strong></label>
+								</div>
+								<div class="mo_boot_col-sm-12">
+									<input type="text" class="input mo_boot_form-control mo_tfa_text mo_tfa_passcode"  name="mo_auth_token_textfield" value="" placeholder="Your passcode" autofocus required />
+								</div>
+							</div>
+							<div class="mo_boot_row mo_boot_mt-3">
+								<div class="mo_boot_col-sm-12 mo_tfa_back_btns" >
+									<input type="button" onclick="backToStep2()" name="Backto_registration" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text" value="<?php echo Text::_('COM_MINIORANGE_BACK'); ?>" formnovalidate  />
+									<input type="submit"  name="auth_token_submit" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VERIFY'); ?>"  />
+								</div>
+							</div>
+						</form>
 					</div>
 				</div>
 			</div>
-			<?php 
-			}
-			else{
-			?>
-			<div class="mo_boot_col-sm-12">
-				<?php 
-				if(!empty($msg)){
-					Log::add(' configure app second error', Log::INFO, 'tfa');
-					?>
+		</div>
+	</div>
+		<?php
+		moTfaRenderConfigureAppBackScript($count, $methods);
+
+		return;
+	}
+
+	$qrImageHtml = '<img src="data:image/jpg;base64,' . $response['QR'] . '" />';
+
+	?>
+	<div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_google_auth">
+		<div class="mo_boot_row">
+			<div class="mo_boot_col-sm-4 mo_boot_offset-sm-4">
+				<div class="mo_boot_row mo_tfa_main mo_tfa_custom  mo_boot_mt-4">
+					<div class="mo_boot_col-sm-12 mo_tfa_title">
+						<center><?php echo Text::_('COM_MINIORANGE_CONFIGURE'); ?></center>
+					</div>
 					<div class="mo_boot_col-sm-12">
-							<div class=" mo_boot_p-1 mo_tfa_text <?php echo($msgType=='mo2f-message-status') ? ' alert-info':' alert-danger mo_tfa_red' ?>"><center><?php echo ($msgType=='mo2f-message-error') ? "The passcode you entered is incorrect" : $msg ;?></center></div>
-						</div>
-					<?php
-				}
-				?>
-			</div>
-			<div class="mo_boot_col-sm-12">
-				<div class="mo_boot_row ">
-					<div class="mo_boot_col-sm-12  mo_boot_text-left my-2">
-						<details>
-							<summary><span class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_CONFIG_STEP1');?><strong> <?php echo $appName[$name];?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR_APP');?></strong></span></summary>
+						<?php echo $configMessageHtml; ?>
+					</div>
+					<div class="mo_boot_col-sm-12">
+						<div class="mo_boot_row ">
+							<div class="mo_boot_col-sm-12  mo_boot_text-left my-2">
+								<details>
+									<summary><span class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_CONFIG_STEP1'); ?><strong> <?php echo $appName[$name]; ?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR_APP'); ?></strong></span></summary>
 
 							<table width="100%;" id="mo2f_inline_table">
 							<tr id="mo2f_inline_table">
@@ -1395,7 +1573,7 @@ function configureApp($name,$msg='',$msgType='')
 										<li><?php echo Text::_('COM_MINIORANGE_SEARCH');?> <?php echo $appName[$name] ?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR');?></li>
 										<li><?php echo Text::_('COM_MINIORANGE_INSTALL');?></li>
 									</ol>
-									
+
 								</td>
 								<td class="p2">
 									<h3 class="mo_h3 mo_tfa_text" id="user_phone_id"><?php echo Text::_('COM_MINIORANGE_ANDROID');?></h3>
@@ -1405,7 +1583,7 @@ function configureApp($name,$msg='',$msgType='')
 										<li><?php echo Text::_('COM_MINIORANGE_SEARCH');?> <?php echo $appName[$name];?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR');?></li>
 										<li><?php echo Text::_('COM_MINIORANGE_INSTALL');?></li>
 									</ol>
-									
+
 								</td>
 							</tr>
 							</table>
@@ -1413,14 +1591,14 @@ function configureApp($name,$msg='',$msgType='')
 					</div>
 					<div class="mo_boot_col-sm-12 mo_boot_mt-3  mo_boot_text-left">
 						<details open>
-							<summary><span class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_CONFIG_STEP2');?> <strong><?php echo $appName[$name] ;?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR_APP');?></strong> </span></summary>
-						
+							<summary><span class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_CONFIG_STEP2'); ?> <strong><?php echo $appName[$name]; ?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR_APP'); ?></strong> </span></summary>
+
 							</details>
 					</div>
 					<div class="mo_boot_col-sm-12">
 						<div class="mo_boot_row">
 							<div class="mo_boot_col-sm-12 mo_boot_m-2">
-								<?php echo '<img src="data:image/jpg;base64,' .$response['QR']. '" />'; ?>
+								<?php echo $qrImageHtml; ?>
 							</div>
 							<div class="mo_boot_col-sm-12  mo_boot_mt-4">
 								<div class="googleauth-secret  mo_tfa_text" >
@@ -1429,95 +1607,91 @@ function configureApp($name,$msg='',$msgType='')
 									<p>(<?php echo Text::_('COM_MINIORANGE_SPACES');?>)</p>
 								</div>
 							</div>
-						</div>			
-					</div> 
+						</div>
+					</div>
 					<div class="mo_boot_col-sm-12 mo_boot_mt-3  mo_boot_text-left">
 						<details open>
 							<summary>
 								<span class="mo_tfa_text"><?php echo Text::_('COM_MINIORANGE_CONFIG_STEP3');?> <strong><?php echo $appName[$name];?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR_APP');?></span>
 							</summary>
-						
+
 						</details>
 						<form name="f" id="step_two" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.pageFourValidatePasscode'); ?>">
 							<div class="mo_boot_row text-sm-left">
-								
+
 								<div class="mo_boot_col-sm-12 mo_boot_mt-2">
 									<input type="text" class="mo_tfa_input mo_boot_form-control mo_tfa_text mo_tfa_passcode" name="Passcode" placeholder="<?php echo Text::_('COM_MINIORANGE_ENTER_PASSCODE');?>" required="true" autofocus="true" />
 								</div>
 								<div class="mo_boot_col-sm-12 mo_boot_mt-3 mo_tfa_back_btns" >
 									<input type="button" onclick="backToStep2()" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text mr-3"name="google_passcode_submit" value="<?php echo Text::_('COM_MINIORANGE_BACK');?>" />
-				                    <input type="submit" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mo_tfa_dark_site" name="google_passcode_submit" value="<?php echo Text::_('COM_MINIORANGE_VERIFY');?>"/>
+									<input type="submit" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mo_tfa_dark_site" name="google_passcode_submit" value="<?php echo Text::_('COM_MINIORANGE_VERIFY');?>"/>
 								</div>
 							</div>
 						</form>
 					</div>
-					<?php
-					}
-					?>
-				
+
 				</div>
 			</div>
 		</div>
 	</div>
-	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFour'); ?>">			 
-	</form>
-	<form name="fback" method="post" id="navigateToBack1" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
-    </form>
-	<script type="text/javascript">
-		function backToStep2(){
-			
-			var count = "<?php echo "$count"?>";
-			var method = "<?php echo "$methods"?>";
-			if( count==1  && method!= 'ALL'){
-				document.getElementById('navigateToBack1').submit();
-			}
-			else{
-				document.getElementById('stepTwoBack').submit();
-			}
-		}
-	</script>
+	<?php moTfaRenderConfigureAppBackScript($count, $methods); ?>
 	<?php
 }
 
-function moTfaChallangeForm($msg='',$msgType=''){ 
- 	$session = Factory::getSession();
-    $challangeInfo = $session->get('challenge_response');
+function moTfaChallangeForm($msg = '', $msgType = '')
+{
+	$session = Factory::getSession();
+	$challangeInfo = $session->get('challenge_response');
 	$userId = $session->get('current_user_id');
 	$details = commonUtilitiesTfa::getMoTfaUserDetails($userId);
 	$username = $details['username'];
 	$tfaSettings = commonUtilitiesTfa::getMoTfaSettings();
-
 	$active_tfa_methods = $tfaSettings['activeMethods'];
-	$active_tfa_methods = json_decode($active_tfa_methods, TRUE);
-	$count= count($active_tfa_methods);
-
-	$appName=array(
-		"google"=>"Google",
-		"MA"=>"Microsoft",
-		"AA"=>"Authy",
-		"LPA"=>"LastPass",
-		"DUO"=>"Duo",
+	$active_tfa_methods = json_decode($active_tfa_methods, true);
+	$count = count($active_tfa_methods);
+	$appName = array(
+		'google' => 'Google',
+		'MA' => 'Microsoft',
+		'AA' => 'Authy',
+		'LPA' => 'LastPass',
+		'DUO' => 'Duo',
 	);
-	$name = isset($details["active_method"]) ? $details["active_method"] : '';
-    $enable_backup_method = isset($tfaSettings['enable_backup_method']) ? $tfaSettings['enable_backup_method'] : 0;
+	$name = isset($details['active_method']) ? $details['active_method'] : '';
+	$enable_backup_method = isset($tfaSettings['enable_backup_method']) ? $tfaSettings['enable_backup_method'] : 0;
 	$backup_method = isset($details['backup_method']) ? $details['backup_method'] : '';
-    $session->set('juserId', $userId);
-    
+	$session->set('juserId', $userId);
 	$remember_device = isset($tfaSettings['remember_device']) && $tfaSettings['remember_device'] == 1;
-	
-	$enable_password_less_login=0;
+	$enable_password_less_login = 0;
 	$enable_tfa_password_less_login = $tfaSettings['enable_tfa_passwordless_login'] ? $tfaSettings['enable_tfa_passwordless_login'] : 0;
-	$isSystemEnabled = PluginHelper::isEnabled('system','miniorangepasswordlesslogin');
-	if($isSystemEnabled)
+	$isSystemEnabled = PluginHelper::isEnabled('system', 'miniorangepasswordlesslogin');
+
+	if ($isSystemEnabled)
 	{
-		require_once JPATH_ROOT . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_miniorange_passwordlesslogin'. DIRECTORY_SEPARATOR .'helpers'. DIRECTORY_SEPARATOR . 'mo_passwordless_addon_utility.php';
+		require_once JPATH_ROOT . DIRECTORY_SEPARATOR . 'administrator' . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR
+			. 'com_miniorange_passwordlesslogin' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'mo_passwordless_addon_utility.php';
 		$passless_settings = MoPasswordLessAddonUtility::getCustomerDetails();
-		
 		$enable_password_less_login = $passless_settings['enable_password_less_login'] ? $passless_settings['enable_password_less_login'] : 0;
 	}
 
-  ?>
-  
+	$challengeMessageHtml = moTfaGetChallengeMessageHtml($msg, $msgType, $challangeInfo, $appName, $name);
+	$showRememberDevice = $remember_device && $enable_password_less_login != '1' && $enable_tfa_password_less_login != 1;
+	$showForgotPhone = !empty($backup_method) && $backup_method != 'none';
+	$rememberDeviceHtml = '';
+
+	if ($showRememberDevice)
+	{
+		$rememberDeviceHtml = '<input class=" mo_tfa_login_options" type="checkbox" name="remember_device" />&nbsp;<span class="mo_tfa_remeb_device">' . Text::_('COM_MINIORANGE_REMEMBER_DEVICE') . '</span><br><br>';
+	}
+
+	$forgotPhoneHtml = '';
+
+	if ($showForgotPhone)
+	{
+		$forgotPhoneHtml = '<a class="forgot_phn mo_tfa_forgot_phn" href="' . Route::_('index.php?option=com_miniorange_twofa&task=miniorange_inline.handleForgotForm') . '" >' . Text::_('COM_MINIORANGE_FORGOT_PHONE') . '</a>';
+	}
+
+	?>
+
   <div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_google_auth">
 		<div class="mo_boot_row">
 			<div class="mo_boot_col-sm-4 mo_boot_offset-sm-4">
@@ -1526,71 +1700,22 @@ function moTfaChallangeForm($msg='',$msgType=''){
 						<center> <span><?php echo Text::_('COM_MINIORANGE_AUTHENTICATE');?></span></center>
 					</div>
 					<div class="mo_boot_col-sm-12 mo_boot_mt-3">
-						<form name="f" method="post" id="morba_loginform" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateTfaChallange'); ?>"> 
+						<form name="f" method="post" id="morba_loginform" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.validateTfaChallange'); ?>">
 								<div class="mo_boot_row mo_boot_mb-3">
 									<div class="mo_boot_col-sm-11 mo_boot_mx-4">
-										<?php 
-											if(!empty($msg))
-											{
-												if(!empty($challangeInfo->authType) && $msgType=='mo2f-message-status'){
-													if($challangeInfo->authType=='GOOGLE AUTHENTICATOR')
-													{
-														?>
-														<div class=" mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span><?php echo Text::_('COM_MINIORANGE_AUTHENTICATE_PASSCODE');?> <strong><?php echo $appName[$name];?> <?php echo Text::_('COM_MINIORANGE_AUTHENTICATOR_APP');?> </span></div>
-														<?php
-													}
-													elseif($challangeInfo->authType=='EMAIL')
-													{
-														?>
-														<div class="  mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span ><center><?php echo $msg; ?></center></span></div>
-														<?php
-													}
-													elseif($challangeInfo->authType=='HARDWARE TOKEN')
-													{
-														?>
-														<div class="  mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span ><center><?php echo $msg; ?></center></span></div>
-														<?php
-													}
-													else
-													{
-														?>
-														<div class=" mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span ><center><?php echo $msg; ?></center></span></div>
-														<?php
-													}
-												}
-												elseif($msgType=='mo2f-message-error')
-												{
-													?>
-														<div class=" mo_boot_p-1 alert-danger mo_tfa_text"><span ><center><?php echo $msg; ?></center></span></div>
-													<?php
-												}
-												else
-												{
-													?>
-														<div class=" mo_boot_p-1  mo_boot_alert-secondary mo_tfa_text"><span ><center><?php echo $msg; ?></center></span></div>
-													<?php
-												}
-											}
-										
-										?>
+										<?php echo $challengeMessageHtml; ?>
 									</div>
 								</div>
 								<div class="mo_boot_row">
-									
+
 									<div class="mo_boot_col-sm-11 mo_boot_mx-4">
 										<input type="text" class="input mo_boot_form-control mo_tfa_text" name="passcode" placeholder="<?php echo Text::_('COM_MINIORANGE_PASSCODE');?>" required/>
 									</div>
 								</div>
-						
+
 								<div class="mo_boot_row">
 									<div class=" mo_boot_col-sm-6  mo_boot_text-left  mo_boot_mt-1  mo_boot_ml-4">
-									<?php
-									
-								    if($remember_device  && $enable_password_less_login!='1' && $enable_tfa_password_less_login!=1 ){ ?>
-										
-											<input class=" mo_tfa_login_options" type="checkbox" name="remember_device" />&nbsp;<span class="mo_tfa_remeb_device"><?php echo Text::_('COM_MINIORANGE_REMEMBER_DEVICE');?></span><br><br>
-										
-									<?php } ?>
+									<?php echo $rememberDeviceHtml; ?>
 									</div>
 									<br>
 
@@ -1605,20 +1730,15 @@ function moTfaChallangeForm($msg='',$msgType=''){
 									echo '<script type="application/javascript" src="administrator\components\com_miniorange_twofa\assets\js\remember_me/js/murmurhash3.js" ></script>';
 									echo '<script type="application/javascript" src="administrator\components\com_miniorange_twofa\assets\js\remember_me/js/miniorange-fp.js" ></script>';
 									?>
-									<input type="hidden" name="username" value="<?php echo $username ?>"/>
+									<input type="hidden" name="username" value="<?php echo $username; ?>"/>
 								</div>
 								<div class="mo_boot_row">
 									<div class="mo_boot_col-sm-5 mo_boot_mt-2  mo_boot_ml-4 ">
-										<?php
-										if(!empty($backup_method) && $backup_method!= 'none'){?>
-										
-											<a class="forgot_phn mo_tfa_forgot_phn" href="<?php echo Route::_('index.php?option=com_miniorange_twofa&task=miniorange_inline.handleForgotForm'); ?>" ><?php echo Text::_('COM_MINIORANGE_FORGOT_PHONE');?></a>
-										<?php }
-										?>
+										<?php echo $forgotPhoneHtml; ?>
 									</div>
-                                	<div class="mo_boot_col-sm-6 mo_boot_mt-2 mo_boot_text-right">
+									<div class="mo_boot_col-sm-6 mo_boot_mt-2 mo_boot_text-right">
 										<input type="submit"  name="validate_passcode" class="mo_boot_btn mo_boot_btn-primary  mo_tfa_text mo_btn_custom mr-1 mo_tfa_dark_site"value="<?php echo Text::_('COM_MINIORANGE_VALIDATE');?>"  />
-                                    	<input type="button" onclick="previousStep()" name="Start_registration" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text" value="<?php echo Text::_('COM_MINIORANGE_CANCEL');?>" />
+										<input type="button" onclick="previousStep()" name="Start_registration" class="mo_boot_btn mo_boot_btn-secondary mo_tfa_text" value="<?php echo Text::_('COM_MINIORANGE_CANCEL');?>" />
 									</div>
 								</div>
 							</div>
@@ -1628,19 +1748,19 @@ function moTfaChallangeForm($msg='',$msgType=''){
 			</div>
 		</div>
 	</div>
-	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFour'); ?>">			 
+	<form name="fback" method="post" id="stepTwoBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInlineFour'); ?>">
 	</form>
-	<form name="fback" method="post" id="stepOneBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">			
+	<form name="fback" method="post" id="stepOneBack" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleBackOfInline'); ?>">
 	</form>
-    <form name="fphone" method="post" id="forgotPhoneForm" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleForgotForm'); ?>">
-    </form>
-	<form name="fback" method="post" id="ResendOtpForm" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.resendTfaChallanger'); ?>">			
+	<form name="fphone" method="post" id="forgotPhoneForm" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.handleForgotForm'); ?>">
+	</form>
+	<form name="fback" method="post" id="ResendOtpForm" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.resendTfaChallanger'); ?>">
 	</form>
 	<script type="text/javascript">
 		function previousStep(){
 			document.getElementById('stepOneBack').submit();
 		}
-		
+
 		function submitForgotPhone(){
 			document.getElementById('forgotPhoneForm').submit();
 		}
@@ -1651,16 +1771,28 @@ function moTfaChallangeForm($msg='',$msgType=''){
 	<?php
 }
 
-function moTfaBackupForm($msg='',$msgType=''){
- 	$session=Factory::getSession(); 
-    $challangeInfo=$session->get('kba_response');
-    if(!isset($challangeInfo) || is_null($challangeInfo)){
-    	$challangeInfo=$session->get('challenge_response');
-    	$session->set('kba_response',$challangeInfo);
-    }
-   
-    $questions = $challangeInfo->questions;
-  ?>
+function moTfaBackupForm($msg = '', $msgType = '')
+{
+	$session = Factory::getSession();
+	$challangeInfo = $session->get('kba_response');
+
+	if (!isset($challangeInfo) || is_null($challangeInfo))
+	{
+		$challangeInfo = $session->get('challenge_response');
+		$session->set('kba_response', $challangeInfo);
+	}
+
+	$questions = $challangeInfo->questions;
+	$messageHtml = moTfaAlertMessageHtml($msg, $msgType);
+	$questionsHtml = moTfaBuildKbaQuestionsHtml($questions);
+	$backupMessageHtml = '';
+
+	if (!empty($messageHtml))
+	{
+		$backupMessageHtml = '<div class="mo_boot_col-sm-12">' . $messageHtml . '</div>';
+	}
+
+	?>
   <div class="container-fluid mo_boot_text-center mo_tfa_container mo_tfa_google_auth">
 		<div class="mo_boot_row">
 			<div class="mo_boot_col-sm-5 mo_boot_offset-sm-4">
@@ -1668,31 +1800,12 @@ function moTfaBackupForm($msg='',$msgType=''){
 					<div class="mo_boot_col-sm-12 mo_tfa_title mo_tfa_border">
 						<center><?php echo Text::_('COM_MINIORANGE_AUTHENTICATE');?></center>
 					</div>
-					<?php
-					if(!empty($msg))
-					{
-						Log::add(' motfa backup form error', Log::INFO, 'tfa');
-						?>
-						<div class="mo_boot_col-sm-12">
-							<div class=" mo_boot_p-1 mo_tfa_text <?php echo($msgType=='mo2f-message-status') ? '  mo_boot_alert-secondary':' alert-danger mo_tfa_red' ?>"><center><?php echo $msg ?></center></div>
-						</div>
-						<?php
-					}?>
+					<?php echo $backupMessageHtml; ?>
 					<div class="mo_boot_col-sm-12  mo_boot_mt-3">
 						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&view=miniorange_twoFA&task=miniorange_inline.SubmitKBAForm'); ?>">
-							
-								<?php 
-					  				$q_str='';	
-						  			foreach($questions as $key=>$value)
-									{
-						  				$q_str=$q_str.'<div class="mo_boot_row mo_boot_mt-3  mo_boot_text-left"><div class="mo_boot_col-sm-6"><label class="mo_tfa_text">'.$questions[$key]->question.'</label></div>
-										  	<div class="mo_boot_col-sm-6 ">
-					  							<input type="text" class="input mo_boot_form-control mo_tfa_text" name="answer'.$key.'" placeholder="Your answer" required/>
-						  					</div></div>';
-						  			}			  			
-						  			echo $q_str;
-					  			?>
-							
+
+								<?php echo $questionsHtml; ?>
+
 							<div class="mo_boot_row">
 								<div class="mo_boot_col-sm-12 mo_boot_mt-3">
 									<input type="submit"  name="validate_kba" class="mo_boot_btn mo_boot_btn-primary  mo_btn_custom mo_tfa_dark_site" value="<?php echo Text::_('COM_MINIORANGE_VALIDATE');?>"  />
@@ -1715,4 +1828,5 @@ function moTfaBackupForm($msg='',$msgType=''){
 	<?php
 }
 
-exit(); 
+exit();
+

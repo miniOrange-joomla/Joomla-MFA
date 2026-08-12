@@ -11,14 +11,17 @@ var geoip2 = function () {
   }, Lookup.prototype.returnError = function (error) {
     this.errorCallback && "function" == typeof this.errorCallback && (error || (error = {error: "Unknown error"}), this.errorCallback(error))
   }, Lookup.prototype.objectFromJSON = function (json) {
-    return "undefined" != typeof window.JSON && "function" == typeof window.JSON.parse ? window.JSON.parse(json) : eval("(" + json + ")")
+    if ("undefined" == typeof window.JSON || "function" != typeof window.JSON.parse) {
+      throw new Error("JSON.parse is not available");
+    }
+    return window.JSON.parse(json)
   };
   var fillIns = {
     country: [["continent", "Object", "names", "Object"], ["country", "Object", "names", "Object"], ["registered_country", "Object", "names", "Object"], ["represented_country", "Object", "names", "Object"], ["traits", "Object"]],
     city: [["city", "Object", "names", "Object"], ["continent", "Object", "names", "Object"], ["country", "Object", "names", "Object"], ["location", "Object"], ["postal", "Object"], ["registered_country", "Object", "names", "Object"], ["represented_country", "Object", "names", "Object"], ["subdivisions", "Array", 0, "Object", "names", "Object"], ["traits", "Object"]]
   };
   return Lookup.prototype.fillInObject = function (obj) {
-    for (var fill = "country" === this.type ? fillIns.country : fillIns.city, i = 0; i < fill.length; i++) for (var path = fill[i], o = obj, j = 0; j < path.length; j += 2) {
+    for (var fill = "country" === this.type ? fillIns.country : fillIns.city, i = 0; i < fill.length; i++) for (var path = fill[i], o = obj, j = 0; j + 1 < path.length; j += 2) {
       var key = path[j];
       o[key] || (o[key] = "Object" === path[j + 1] ? {} : []), o = o[key]
     }
@@ -64,10 +67,10 @@ var geoip2 = function () {
             }
           } else error = request.responseText.length ? {
             code: "HTTP_ERROR",
-            error: "The server returned a " + request.status + " status with the following body: " + request.responseText
+            error: "The server returned a " + String(request.status) + " status with the following body: " + String(request.responseText).substring(0, 500)
           } : {
             code: "HTTP_ERROR",
-            error: "The server returned a " + request.status + " status but either the server did not return a body or this browser is a version of Internet Explorer that hides error bodies."
+            error: "The server returned a " + String(request.status) + " status but either the server did not return a body or this browser is a version of Internet Explorer that hides error bodies."
           };
           that.returnError(error)
         }

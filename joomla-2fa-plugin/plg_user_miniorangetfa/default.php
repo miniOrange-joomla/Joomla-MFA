@@ -1,6 +1,6 @@
 <?php
 /**
- * @package     Joomla.User	
+ * @package     Joomla.User
  * @subpackage  plg_user_miniorangetfa
  * @author      miniOrange Security Software Pvt. Ltd.
  * @copyright   Copyright (C) 2015 miniOrange (https://www.miniorange.com)
@@ -12,22 +12,17 @@ defined('_JEXEC') or die('Restricted access');
 use Joomla\CMS\Factory;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\HTML\HTMLHelper;
-use Joomla\CMS\Log\Log;
 use Joomla\CMS\Router\Route;
-
-Log::addLogger(
-	array(
-		 'text_file' => 'tfa_site_logs.php',
-		 'text_entry_format' => '{DATETIME}   {PRIORITY}   {CATEGORY}   {MESSAGE}'
-	),
-	Log::ALL
-);
 
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
 $session = Factory::getSession();
-$no_of_resend=is_null($session->get('reset-refresh'))?1:1+$session->get('reset-refresh');
-$result = commonUtilitiesTfa::getCustomerDetails(); // Fetch all details
-$resend_otp_count = $result['resend_otp_count'] ?? null; // Correct array access
+$noOfResend = is_null($session->get('reset-refresh')) ? 1 : 1 + $session->get('reset-refresh');
+
+// Fetch all details
+$result = commonUtilitiesTfa::getCustomerDetails();
+
+// Correct array access
+$resendOtpCount = $result['resend_otp_count'] ?? null;
 $app = Factory::getApplication();
 $input = method_exists($app, 'getInput') ? $app->getInput() : $app->input;
 $get = ($input && $input->get) ? $input->get->getArray() : [];
@@ -56,59 +51,60 @@ echo'<html>
 							<div class="login mo_customer_validation-modal-content">
 								<div class="mo_customer_validation-modal-header">
 									<strong>Validate OTP (One Time Passcode)</strong>
-									<a class="close" href="#" onclick="mo_validation_goback();" >' . '&larr; Go Back' . '</a>
+									<a class="close" href="#" onclick="mo_validation_goback();" >&larr; Go Back</a>
 								</div>
 								<div class="mo_customer_validation-modal-body center">
 					    			<div>' . $message . '</div><br /> ';
-								
-												
-									if (!MoUtility::isBlank($user_email)) 
-									{
-										Log::add('MoUtility is blank', Log::INFO, 'otp_request');
 
-										echo '<div class="mo_customer_validation-login-container">
+
+if (!MoUtility::isBlank($userEmail))
+{
+	echo '<div class="mo_customer_validation-login-container">
 												<form id="mo_validate_form" name="f" method="post" action="">
 													<input type="hidden" name="option1" value="miniorange-validate-otp-form" />';
-													echo HTMLHelper::_('form.token');
-													echo '<input type="number" name="mo_customer_validation_otp_token" autofocus="true" placeholder="" id="mo_customer_validation_otp_token" required="true" class="mo_customer_validation-textbox" autofocus="true" pattern="[0-9]{4,8}" title="Only digits within range 4-8 are allowed."/>
+				echo HTMLHelper::_('form.token');
+				echo '<input type="number" name="mo_customer_validation_otp_token" autofocus="true" placeholder="" id="mo_customer_validation_otp_token" required="true" class="mo_customer_validation-textbox" autofocus="true" pattern="[0-9]{4,8}" title="Only digits within range 4-8 are allowed."/>
 															<br />
 															<input type="submit" name="miniorange_otp_token_submit" id="miniorange_otp_token_submit" class="miniorange_otp_token_submit mo_otp_btns"  value="Validate OTP" />
-															<input type="hidden" name="otp_type" value="' . $otp_type . '">';
-                                        if ($resend_otp_count == "default" || $resend_otp_count == NULL){
-                                            if (!$from_both)
-                                            {
-                                                echo '<input type="hidden" id="from_both" name="from_both" value="false" disabled="disabled" >
+															<input type="hidden" name="otp_type" value="' . $otpType . '">';
+
+	if ($resendOtpCount == "default" || $resendOtpCount == null)
+	{
+		if (!$fromBoth)
+		{
+			echo '<input type="hidden" id="from_both" name="from_both" value="false" disabled="disabled" >
                                                                     <p class="mo_otp_content_right" id="resendOtpTimer"> Resend OTP in <span id="countdowntimer">10 </span> Seconds</p>
 																	<a class="mo_otp_resend_otp miniorange_otp_token_submit mo_otp_btns" id="resendOtp" onclick="mo_otp_verification_resend();">Resend OTP</a>';
-                                            }
-                                            else
-                                            {
-                                                echo '	<input type="hidden" id="from_both" name="from_both" value="true">
+		}
+		else
+		{
+			echo '	<input type="hidden" id="from_both" name="from_both" value="true">
 																	<a class="mo_otp_content_right" onclick="mo_select_goback();">Resend OTP</a>';
-                                            }
-                                        }
-                                        else if ($no_of_resend <= $resend_otp_count ) {
-                                            if (!$from_both)
-                                            {
-                                                echo '<input type="hidden" id="from_both" name="from_both" value="false" disabled="disabled" >
+		}
+	}
+	elseif ($noOfResend <= $resendOtpCount)
+	{
+		if (!$fromBoth)
+		{
+			echo '<input type="hidden" id="from_both" name="from_both" value="false" disabled="disabled" >
                                                                     <p class="mo_otp_content_right" id="resendOtpTimer"> Resend OTP in <span id="countdowntimer">10 </span> Seconds</p>
 																	<a class="mo_otp_resend_otp miniorange_otp_token_submit mo_otp_btns" id="resendOtp" onclick="mo_otp_verification_resend();">Resend OTP</a>';
-                                            }
-                                            else
-                                            {
-                                                echo '	<input type="hidden" id="from_both" name="from_both" value="true">
+		}
+		else
+		{
+			echo '	<input type="hidden" id="from_both" name="from_both" value="true">
 																	<a class="mo_otp_content_right"  onclick="mo_select_goback();">Resend OTP</a>';
-                                            }
-                                        }
+		}
+	}
 
-                                        extra_post_data($postdata);
-										Log::add('extra post 1',Log::INFO, 'otp_request');
+	extraPostData($postdata);
 
-                                        echo '	</form>
-												<div id="mo_message" hidden class="mo_otp_msg">' . $img .'</div>
+	echo '	</form>
+												<div id="mo_message" hidden class="mo_otp_msg">' . $img . '</div>
 															
 											 </div>';
-                                    }
+}
+
 										echo '</div>
 																	</div>
 																</div>
@@ -116,35 +112,34 @@ echo'<html>
 														</div>
 														<form name="f" method="post" action="" id="validation_goBack_form">
 															<input id="validation_goBack" name="option1" value="validation_goBack" type="hidden">
-															<input id="email" name="email" type="hidden" value='. $user_email .'>
-															<input id="phone" name="phone" type="hidden" value='. $phone_number .'>';
+															<input id="email" name="email" type="hidden" value=' . $userEmail . '>
+															<input id="phone" name="phone" type="hidden" value=' . $phoneNumber . '>';
 										echo HTMLHelper::_('form.token');
 										echo '  </form>            
 														<form name="f" method="post" action="" id="verification_resend_otp_form">';
 
-										extra_post_data($postdata);
-
-										Log::add('Resending OTP request', Log::INFO, 'otp_verification');
+										extraPostData($postdata);
 
 										echo '
-															<input type="hidden" id="form_resend_click" name="form_resend_click" value="'. $no_of_resend .'" autocomplete="off">
-															<input id="verification_resend_otp" name="option1" value="verification_resend_otp_' . $otp_type . '" type="hidden">';
+															<input type="hidden" id="form_resend_click" name="form_resend_click" value="' . $noOfResend . '" autocomplete="off">
+															<input id="verification_resend_otp" name="option1" value="verification_resend_otp_' . $otpType . '" type="hidden">';
 										echo HTMLHelper::_('form.token');
 
-										if (!$from_both) {
-											echo '<input type="hidden" id="from_both" name="from_both" value="false">';
-										} else {
-											echo '  <input type="hidden" id="from_both" name="from_both" value="true">';
-										}
+if (!$fromBoth)
+{
+	echo '<input type="hidden" id="from_both" name="from_both" value="false">';
+}
+else
+{
+	echo '  <input type="hidden" id="from_both" name="from_both" value="true">';
+}
 
 										echo '  </form>
 														<form name="f" method="post" action="" id="goBack_choice_otp_form">
 															<input id="verification_resend_otp" name="option1" value="verification_resend_otp_both" type="hidden"></input>
 															<input type="hidden" id="from_both" name="from_both" value="true">';
 
-										extra_post_data($postdata);
-
-										Log::add('User navigating back in OTP flow', Log::INFO, 'otp_verification');
+										extraPostData($postdata);
 
 										echo '  </form>
 					<style> .mo_customer_validation-modal{ display: block !important; } </style>
@@ -182,7 +177,7 @@ echo'<html>
 					}
 						
 					function mo_otp_verification_resend(){
-						document.getElementById("form_resend_click").value='.$no_of_resend.';
+						document.getElementById("form_resend_click").value=' . $noOfResend . ';
 						document.getElementById("verification_resend_otp_form").submit();
 						
 					}

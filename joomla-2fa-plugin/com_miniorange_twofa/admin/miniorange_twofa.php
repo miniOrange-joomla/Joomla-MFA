@@ -1,6 +1,6 @@
 <?php
 /**
- * @package     Joomla.Component	
+ * @package     Joomla.Component
  * @subpackage  com_miniorange_twofa
  * @author      miniOrange Security Software Pvt. Ltd.
  * @copyright   Copyright (C) 2015 miniOrange (https://www.miniorange.com)
@@ -14,9 +14,11 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 require_once JPATH_COMPONENT . '/helpers/Mo_tfa_utility.php';
 require_once JPATH_COMPONENT . '/helpers/Mo_tfa_customer_setup.php';
+
 // Access check.
-if (!Factory::getUser()->authorise('core.manage', 'com_miniorange_twofa')) {
-    throw new Exception(Text::_('JERROR_ALERTNOAUTHOR'));
+if (!Factory::getUser()->authorise('core.manage', 'com_miniorange_twofa'))
+{
+	throw new Exception(Text::_('JERROR_ALERTNOAUTHOR'));
 }
 
 // Include dependancies

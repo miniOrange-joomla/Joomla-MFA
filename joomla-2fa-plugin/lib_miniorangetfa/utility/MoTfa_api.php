@@ -1,6 +1,6 @@
 <?php
 /**
- * @package     Joomla.Library	
+ * @package     Joomla.Library
  * @subpackage  lib_miniorangetfa
  *
  * @author      miniOrange Security Software Pvt. Ltd.
@@ -9,72 +9,82 @@
  * @contact     info@xecurify.com
  */
 defined('_JEXEC') or die;
-require_once('commonUtilitiesTfa.php');
+require_once 'commonUtilitiesTfa.php';
 jimport('miniorangetfa.utility.MoTfa_api');
-class MoTfa_api 
+
+class MoTfa_Api
 {
+	// phpcs:ignore Joomla.NamingConventions.ValidFunctionName
+	public static function get_timestamp()
+	{
+		$currentTimeInMillis = round(microtime(true) * 1000);
+		$currentTimeInMillis = number_format($currentTimeInMillis, 0, '', '');
 
-    static function get_timestamp() {
-      
-        $currentTimeInMillis = round( microtime( true ) * 1000 );
-        $currentTimeInMillis = number_format( $currentTimeInMillis, 0, '', '' );
-      
-        return  $currentTimeInMillis ;
-    }
-    function make_curl_call( $url, $fields, $http_header_array =array( 'Content-Type: application/json', 'charset: UTF - 8', 'Authorization: Basic' ) ) {
-        if(!commonUtilitiesTfa::is_curl_installed()) {
-            return json_encode(array("status"=>'CURL_ERROR','statusMessage'=>'<a href="http://php.net/manual/en/curl.installation.php">PHP cURL extension</a> is not installed or disabled.'));
-        }
+		return $currentTimeInMillis;
+	}
 
-        if ( gettype( $fields ) !== 'string' ) {
-            $fields = json_encode( $fields );
-        }
+	public function makeCurlCall($url, $fields, $httpHeaderArray = array('Content-Type: application/json', 'charset: UTF - 8', 'Authorization: Basic'))
+	{
+		if (!commonUtilitiesTfa::is_curl_installed())
+		{
+			return json_encode(array("status" => 'CURL_ERROR', 'statusMessage' => '<a href="http://php.net/manual/en/curl.installation.php">PHP cURL extension</a> is not installed or disabled.'));
+		}
 
-        $response = $this->mo_tfa_post_curl($url, $fields, $http_header_array);
-        return $response;
+		if (gettype($fields) !== 'string')
+		{
+			$fields = json_encode($fields);
+		}
 
-    }
-    
-    function get_http_header_array($isMiniOrange=false) {
-        $customerKeys= commonUtilitiesTfa::getCustomerKeys($isMiniOrange);
-        $customerKey = isset($customerKeys['customer_key']) ? $customerKeys['customer_key'] : "";
-        $apiKey      = isset($customerKeys['apiKey']) ? $customerKeys['apiKey'] : "";
+		$response = $this->mo_tfa_post_curl($url, $fields, $httpHeaderArray);
 
-        /* Current time in milliseconds since midnight, January 1, 1970 UTC. */
-        $currentTimeInMillis = MoTfa_api::get_timestamp();
+		return $response;
+	}
 
-        /* Creating the Hash using SHA-512 algorithm */
-        $stringToHash = $customerKey . $currentTimeInMillis . $apiKey;
-        $hashValue = hash( "sha512", $stringToHash );
-        
-        $headers = array(
-            "Content-Type: application/json",
-            "Customer-Key: ".$customerKey,
-            "Timestamp: ".$currentTimeInMillis,
-            "Authorization: ".$hashValue
-        );
+	public function getHttpHeaderArray($isMiniOrange = false)
+	{
+		$customerKeys = commonUtilitiesTfa::getCustomerKeys($isMiniOrange);
+		$customerKey  = isset($customerKeys['customer_key']) ? $customerKeys['customer_key'] : "";
+		$apiKey       = isset($customerKeys['apiKey']) ? $customerKeys['apiKey'] : "";
 
-        return $headers;
-    }
-    public function mo_tfa_post_curl($url,$fields,$http_header_array){
-        
-        $ch     = curl_init( $url );
-        curl_setopt( $ch, CURLOPT_FOLLOWLOCATION, true );
-        curl_setopt( $ch, CURLOPT_ENCODING, "" ); 
-        curl_setopt( $ch, CURLOPT_RETURNTRANSFER, true ); 
-        curl_setopt( $ch, CURLOPT_AUTOREFERER, true );
-        curl_setopt( $ch, CURLOPT_SSL_VERIFYPEER, false );    # required for https urls
-        curl_setopt( $ch, CURLOPT_MAXREDIRS, 10 );
-        curl_setopt( $ch, CURLOPT_HTTPHEADER, $http_header_array );
-        curl_setopt( $ch, CURLOPT_POST, true);
-        curl_setopt( $ch, CURLOPT_POSTFIELDS, $fields);
-        $content = curl_exec( $ch );
-        if( curl_errno( $ch ) ){
-            echo 'Request Error:' . curl_error( $ch );
-           exit();
-        }
-        curl_close( $ch );
-        return $content;
-    }
+		// Current time in milliseconds since midnight, January 1, 1970 UTC.
+		$currentTimeInMillis = self::get_timestamp();
+
+		// Creating the Hash using SHA-512 algorithm
+		$stringToHash = $customerKey . $currentTimeInMillis . $apiKey;
+		$hashValue    = hash("sha512", $stringToHash);
+
+		$headers = array(
+			"Content-Type: application/json",
+			"Customer-Key: " . $customerKey,
+			"Timestamp: " . $currentTimeInMillis,
+			"Authorization: " . $hashValue
+		);
+
+		return $headers;
+	}
+
+	// phpcs:ignore Joomla.NamingConventions.ValidFunctionName
+	public function mo_tfa_post_curl($url, $fields, $httpHeaderArray)
+	{
+		$ch = curl_init($url);
+		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+		curl_setopt($ch, CURLOPT_ENCODING, "");
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_AUTOREFERER, true);
+		curl_setopt($ch, CURLOPT_MAXREDIRS, 10);
+		curl_setopt($ch, CURLOPT_HTTPHEADER, $httpHeaderArray);
+		curl_setopt($ch, CURLOPT_POST, true);
+		curl_setopt($ch, CURLOPT_POSTFIELDS, $fields);
+		$content = curl_exec($ch);
+
+		if (curl_errno($ch))
+		{
+			echo 'Request Error:' . curl_error($ch);
+			exit();
+		}
+
+		curl_close($ch);
+
+		return $content;
+	}
 }
-?>

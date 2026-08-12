@@ -3273,6 +3273,17 @@ fieldset[disabled] * {
   cursor: not-allowed !important;
 }
 
+.miniorange_tfa_settings_form input:disabled,
+.miniorange_tfa_settings_form select:disabled,
+.miniorange_tfa_settings_form textarea:disabled,
+.miniorange_tfa_settings_form button:disabled,
+.mo_2fa_tab input:disabled,
+.mo_2fa_tab select:disabled,
+.mo_2fa_tab textarea:disabled,
+.mo_2fa_tab button:disabled {
+  cursor: not-allowed !important;
+}
+
 .mo_tfa_email{
 color: #000000 !important;
 }
