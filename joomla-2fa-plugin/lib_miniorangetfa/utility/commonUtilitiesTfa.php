@@ -1775,56 +1775,6 @@ class CommonUtilitiesTfa
 	}
 
 
-	public static function _get_feedback_form($post)
-	{
-		$radio = isset($post['deactivate_plugin']) ? $post['deactivate_plugin'] : '';
-		$data = isset($post['query_feedback']) ? $post['query_feedback'] : '';
-		$db_table = '#__miniorange_tfa_customer_details';
-
-		// Use cookie instead of db query.
-		$db_coloums = array('uninstall_feedback' => 1);
-
-		self::__genDBUpdate($db_table, $db_coloums);
-		$customerResult = self::getCustomerDetails();
-
-			$radio = isset($post['deactivate_plugin']) ? $post['deactivate_plugin'] : '';
-			$data = isset($post['query_feedback']) ? $post['query_feedback'] : '';
-
-			$current_user = Factory::getUser();
-			$admin_email_default = isset($current_user->email) ? $current_user->email : '';
-
-			$admin_email = isset($post['query_email']) ? $post['query_email'] : '';
-			$admin_phone = isset($customerResult['admin_phone']) ? $customerResult['admin_phone'] : '';
-			$data1 = !isset($post['skip_feedback']) ? $radio . ' : ' . $data : 'Skipped the Feedback form.';
-
-			require_once JPATH_BASE . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'mo_otp_customer_setup.php';
-			Mo_Tfa_Customer::submitFeedbackForm($admin_email, $admin_email_default, $admin_phone, $data1);
-
-		require_once JPATH_SITE . DIRECTORY_SEPARATOR . 'libraries' . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Installer' . DIRECTORY_SEPARATOR . 'Installer.php';
-
-		if (isset($post['result']))
-		{
-			foreach ($post['result'] as $fbkey)
-			{
-				$result = self::__getDBValuesUsingColumns('type', '#__extensions', $fbkey);
-				$identifier = $fbkey;
-				$type = 0;
-
-				foreach ($result as $results)
-				{
-					$type = $results;
-				}
-
-				if ($type)
-				{
-					$cid = 0;
-					$installer = new JInstaller;
-					$installer->uninstall($type, $identifier, $cid);
-				}
-			}
-		}
-	}
-
 	public static function add_otp_transaction($method, $user_email, $user_phone_number, $otp_sent, $otp_verified, $timestamp)
 	{
 		$db = MoTfaDb::getDb();

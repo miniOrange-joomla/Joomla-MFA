@@ -22,6 +22,8 @@ use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\User\UserHelper;
 use Joomla\CMS\String\PunycodeHelper;
 use Joomla\CMS\Installer\Installer;
+use Joomla\CMS\Session\Session;
+use Joomla\CMS\HTML\HTMLHelper;
 
 
 jimport('miniorangetfa.utility.commonUtilitiesTfa');
@@ -500,6 +502,13 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 
 		if (isset($post['mojsp_feedback']) || isset($post['mojspfree_skip_feedback']))
 		{
+			$isAdmin = method_exists($app, 'isClient') ? $app->isClient('administrator') : $app->isAdmin();
+
+			if (!$isAdmin || $user->guest || !$user->authorise('core.manage', 'com_installer') || !Session::checkToken())
+			{
+				return;
+			}
+
 			$db = MoTfaDb::getDb();
 			$config = Factory::getConfig();
 			$adminEmail = $config->get('mailfrom');
@@ -543,9 +552,9 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 				$adminPhone = isset($customerResult['admin_phone']) ? $customerResult['admin_phone'] : '';
 			}
 
-			$data1 = isset($post['mojspfree_skip_feedback']) ? 'Skipped the feedback' : $radio . ' : ' . $data;
+			$data1 = $radio . ' : ' . $data;
 
-			if (file_exists(JPATH_ADMINISTRATOR . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'Mo_tfa_utility.php'))
+			if (!isset($post['mojspfree_skip_feedback']) && file_exists(JPATH_ADMINISTRATOR . DIRECTORY_SEPARATOR . 'components' . DIRECTORY_SEPARATOR . 'com_miniorange_twofa' . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'Mo_tfa_utility.php'))
 			{
 				$customer = new Mo_Tfa_Customer;
 				$customer->submitFeedbackForm($adminEmail, $adminPhone, $data1, $feedbackEmail);
@@ -1055,6 +1064,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 		echo '<div class="mo-feedback-box">';
 		echo '<h1>Feedback form for Joomla 2FA</h1>';
 		echo '<form name="f" method="post" action="index.php" id="mojsp_feedback">';
+		echo HTMLHelper::_('form.token');
 		echo '<input type="hidden" name="option" value="com_installer"/>';
 		echo '<input type="hidden" name="view" value="manage"/>';
 		echo '<input type="hidden" name="task" value="manage.remove"/>';
@@ -1082,6 +1092,7 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 		echo '</div>';
 		echo '</form>';
 		echo '<form name="f" method="post" action="index.php" id="mojsp_feedback_form_close">';
+		echo HTMLHelper::_('form.token');
 		echo '<input type="hidden" name="option" value="com_installer"/>';
 		echo '<input type="hidden" name="view" value="manage"/>';
 		echo '<input type="hidden" name="task" value="manage.remove"/>';

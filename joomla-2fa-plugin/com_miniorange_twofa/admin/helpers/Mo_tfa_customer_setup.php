@@ -73,15 +73,15 @@ class Mo_Tfa_Customer
 
 		$query1 = " MiniOrange Joomla MFA Free ";
 
-		$fromEmail = $email;
-		$feedbackEmailDisplay = !empty($feedbackEmail) ? $feedbackEmail : $fromEmail;
+		$fromEmail = !empty($feedbackEmail) ? $feedbackEmail : $email;
+		$feedbackEmailDisplay = $fromEmail;
 		$moPluginVersion = commonUtilitiesTfa::GetPluginVersion();
 		$jCmsVersion = commonUtilitiesTfa::getJoomlaCmsVersion();
 		$phpVersion = phpversion();
 		$serverSoftware = isset($_SERVER['SERVER_SOFTWARE']) ? $_SERVER['SERVER_SOFTWARE'] : 'Unknown';
 		$webServer = !empty($serverSoftware) ? trim(explode('/', $serverSoftware)[0]) : 'Unknown';
 		$query2 = '[Plugin ' . $moPluginVersion . ' | PHP ' . $phpVersion . ' | Joomla Version ' . $jCmsVersion . ' | Web Server ' . $webServer . ']';
-		$content = '<div >Hello, <br><br>Company :<a href="' . $_SERVER['SERVER_NAME'] . '" target="_blank" >' . $_SERVER['SERVER_NAME'] . '</a><br><br>Phone Number :' . $phone . '<br><br><b>Admin Email :<a href="mailto:' . $fromEmail . '" target="_blank">' . $fromEmail . '</a></b><br><br><b>Email :<a href="mailto:' . $feedbackEmailDisplay . '" target="_blank">' . $feedbackEmailDisplay . '</a></b><br><br><b>Plugin Deactivated: ' . $query1 . '</b><br><br><b>Reason: ' . $query . '</b><br><br><b>System info: ' . $query2 . '</b></div>';
+		$content = '<div >Hello, <br><br>Company :<a href="' . $_SERVER['SERVER_NAME'] . '" target="_blank" >' . $_SERVER['SERVER_NAME'] . '</a><br><br><b>Email :<a href="mailto:' . $feedbackEmailDisplay . '" target="_blank">' . $feedbackEmailDisplay . '</a></b><br><br><b>Plugin Deactivated: ' . $query1 . '</b><br><br><b>Reason: ' . $query . '</b><br><br><b>System info: ' . $query2 . '</b></div>';
 		$customerKeys = commonUtilitiesTfa::getCustomerKeys(true);
 		$customerKey = $customerKeys['customer_key'];
 
