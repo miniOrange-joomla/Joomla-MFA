@@ -10,6 +10,7 @@
  */
 defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
+use Joomla\CMS\User\UserHelper;
 require_once 'commonUtilitiesTfa.php';
 require_once 'MoTfa_api.php';
 
@@ -87,6 +88,16 @@ class MiniOrangeUser
 			$email = $row['email'];
 			$phone = $row['phone'];
 			$getUser = json_decode(commonUtilitiesTfa::get_user_on_server($email));
+
+			if (!is_object($getUser) || !isset($getUser->authType))
+			{
+				return json_encode(array(
+					'status'  => 'FAILED',
+					'message' => (is_object($getUser) && isset($getUser->message)) ? $getUser->message : 'Facing issues please try after some time',
+					)
+				);
+			}
+
 			$authType = $getUser->authType;
 
 			$authType = array_key_exists($authType, $authCodes) ? $authCodes[$authType] : $authType;
@@ -180,10 +191,25 @@ class MiniOrangeUser
 		}
 		elseif ($row['status_of_motfa'] == 'active')
 		{
-			$session->set('steps', $row['status_of_motfa']);
 			$response = json_decode($this->challenge($uid, null, false));
 
-			if ($response->status == 'SUCCESS')
+			if (is_object($response) && $response->status == 'FAILED' && isset($response->message) && stripos($response->message, 'Invalid username') === 0)
+			{
+				commonUtilitiesTfa::delete_user_from_joomla_database($row['email']);
+				commonUtilitiesTfa::delete_rba_settings_from_database($uid);
+				$session->clear('challenge_response');
+				$session->clear('current_user_id');
+				$session->clear('mo_tfa_message');
+				$session->clear('mo_tfa_message_type');
+				$session->set('steps', ($count == 1 && $methods != 'ALL') ? 'skip' : 'three');
+				$session->set('motfa', array('inline' => array('whoStarted' => Factory::getUser($uid), 'status' => 'attempted')));
+
+				return;
+			}
+
+			$session->set('steps', $row['status_of_motfa']);
+
+			if (is_object($response) && $response->status == 'SUCCESS')
 			{
 				commonUtilitiesTfa::updateOptionOfUser($uid, 'transactionId', $response->txId);
 				$session->set('current_user_id', $uid);
@@ -234,8 +260,15 @@ class MiniOrangeUser
 			}
 			else
 			{
-				$session->set('mo_tfa_message', "Facing issues please try after some time");
-				$session->set('mo_tfa_message_type', 'mo2f-message-error');
+				$session->clear('challenge_response');
+				$session->clear('current_user_id');
+				$session->clear('steps');
+				$session->clear('mo_tfa_message');
+				$session->clear('mo_tfa_message_type');
+
+				$app = Factory::getApplication();
+				$app->enqueueMessage('An error occurred while processing your request. Please try again after sometime.', 'error');
+				$app->redirect('index.php');
 			}
 		}
 		else
@@ -399,11 +432,13 @@ class MiniOrangeUser
 		$customerKeys = commonUtilitiesTfa::getCustomerKeys();
 		$customerKey = $customerKeys['customer_key'];
 		$row = commonUtilitiesTfa::getMoTfaUserDetails($id);
+		$temporaryPassword = UserHelper::genRandomPassword(12);
 		$fields      = array(
 			'customerKey' => $customerKey,
 			'username'    => $row['email'],
 			'firstName'   => $name,
 			'lastName'    => $row['email'],
+			'password'    => $temporaryPassword,
 		);
 		$urls = commonUtilitiesTfa::getApiUrls();
 		$url = $urls['createUser'];

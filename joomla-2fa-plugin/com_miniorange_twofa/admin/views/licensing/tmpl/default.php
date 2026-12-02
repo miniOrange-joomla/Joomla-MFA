@@ -58,7 +58,7 @@ function licensingtab()
 				<!-- Free Card -->
 				<div class="mo_boot_col-sm-4">
 					<div class="mo_boot_card">
-						<div class="mo_boot_card-header mo_boot_text-center mo_boot_bg-light">
+						<div class="mo_boot_card-header mo_boot_text-center">
 							<h4 class="mo_boot_my-0"><?php echo Text::_('COM_MINIORANGE_FREE_PLAN_TITLE'); ?></h4>
 						</div>
 						<div class="mo_boot_card-body">
@@ -200,7 +200,7 @@ function licensingtab()
 							</ul>
 							<!-- Button -->
 							<div class="mo_boot_text-center mo_boot_mt-4">
-								<a class="mo_boot_btn mo_boot_btn-primary mo_boot_btn-lg mo_boot_px-4" target="_blank" href="https://www.miniorange.com/contact"><?php echo Text::_('COM_MINIORANGE_ONPREMISE_PLAN_CONTACT'); ?></a>
+								<a class="mo_boot_btn mo_boot_btn-primary mo_boot_btn-lg mo_boot_px-4" target="_blank" href="https://portal.miniorange.com/initializePayment?requestOrigin=joomla_2fa_onpremise_plan"><?php echo Text::_('COM_MINIORANGE_PREMIUM_PLAN_UPGRADE'); ?></a>
 							</div>
 						</div>
 					</div>

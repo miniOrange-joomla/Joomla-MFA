@@ -2336,7 +2336,8 @@ mo_tfa_bg_grey{
 	display:block;
 	background-color:var(--body-color);
 	content:" ";
-	width:325px;
+	width:100%;
+	max-width:325px;
 	margin-top:11px
 }
 
@@ -2756,19 +2757,6 @@ mo_tfa_bg_grey{
 	border:1px solid black;
 	color: #FFFFFF;
 	text-decoration:none;
-}
-
-.mo_export_heading{
-	font-size:20px;
-	color:var(--body-color);
-}
-.mo_export_heading::after{
-	height:4px;
-	display:block;
-	background-color:var(--body-color);
-	content:" ";
-	width:325px;
-	margin-top:11px
 }
 
 .mo_export_blue_buttons {
@@ -3293,4 +3281,135 @@ color: #000000 !important;
     color: #0c5460;
     background-color: #dbe4f0;
     border-color: #dbe4f0;
+    border-radius: 6px;
  }
+
+.mo_tfa_header_btns {
+    white-space: nowrap;
+}
+
+/* Account setup: sandbox trial banner */
+.mo_tfa_sandbox_banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border: 1px solid #ffd9a0;
+    border-radius: 6px;
+    background-color: #fff8ec;
+    color: #333333;
+}
+
+.mo_tfa_sandbox_badge {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background-color: #ff7a00;
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.mo_tfa_sandbox_points {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.85rem;
+}
+
+.mo_tfa_sandbox_check {
+    color: #2e7d32;
+    font-weight: bold;
+    margin-right: 4px;
+}
+
+.mo_tfa_sandbox_btn,
+.mo_tfa_sandbox_btn:hover,
+.mo_tfa_sandbox_btn:focus {
+    background-color: #ff7a00 !important;
+    color: #ffffff !important;
+    border: 1px solid #ff7a00;
+    border-radius: 4px;
+    padding: 8px 16px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.mo_tfa_sandbox_btn:hover {
+    background-color: #e66d00 !important;
+}
+
+:root[data-color-scheme=dark] {
+    .mo_tfa_sandbox_banner {
+        background-color: #2a2213;
+        border-color: #6b4e1e;
+        color: #f5f5f5;
+    }
+}
+
+/* Account setup: login card border and shadow */
+.mo_tfa_login_card {
+    background-color: #ffffff;
+    border: 1px solid #d0d7de;
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.10);
+}
+
+:root[data-color-scheme=dark] {
+    .mo_tfa_login_card {
+        background-color: #0f151d;
+        border-color: #3a4450;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+}
+
+.mo_tfa_login_card .mo_tfa_note {
+    margin: 0;
+    padding: 0.75rem 1rem;
+}
+
+.mo_tfa_login_card .mo_tfa_note_title {
+    display: block;
+    text-align: center;
+}
+
+.mo_tfa_login_card .mo_tfa_note_body {
+    display: block;
+}
+
+.mo_tfa_login_form_wrap .mo_boot_form-control {
+    background-color: #e8f0fe;
+    border: 1px solid #adb5bd;
+    border-radius: 4px;
+}
+
+:root[data-color-scheme=dark] {
+    .mo_tfa_note {
+        color: #cfe8f3;
+        background-color: #1c2b3a;
+        border: 1px solid #34506b;
+    }
+
+    .mo_tfa_login_form_wrap .mo_boot_form-control,
+    .mo_tfa_login_form_wrap .mo_tfa_email {
+        color: #ffffff !important;
+        background-color: #0f151d;
+        border: 1px solid #6c757d !important;
+    }
+
+    .mo_tfa_login_form_wrap .mo_boot_form-control::placeholder {
+        color: #8b949e;
+    }
+
+    #mo_tfa_register_login {
+        color: #ffffff;
+    }
+
+}

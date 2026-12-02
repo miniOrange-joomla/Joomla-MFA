@@ -904,7 +904,8 @@ class CommonUtilitiesTfa
 		$query = $db
 			->getQuery(true)
 			->select($db->quoteName('id'))
-			->from($db->quoteName('#__miniorange_tfa_users'));
+			->from($db->quoteName('#__miniorange_tfa_users'))
+			->where($db->quoteName('active_method') . ' != ' . $db->quote('NONE'));
 		$db->setQuery($query);
 		$db->execute();
 		$num_rows = $db->getNumRows();
@@ -1327,21 +1328,156 @@ class CommonUtilitiesTfa
 		return array($validIps,$invalidIps);
 	}
 
+	/**
+	 * Resolve the visitor IP for MFA / whitelist checks.
+	 * REMOTE_ADDR is used by default. Forwarding headers are read only when
+	 * the TCP peer is a private or loopback address (typical for Docker,
+	 * local reverse proxies, and internal load balancers).
+	 *
+	 * @return string
+	 */
 	public static function get_client_ip()
 	{
-		$ipaddress = 'UNKNOWN';
-		$environments = array('HTTP_CLIENT_IP','REMOTE_ADDR','HTTP_X_FORWARDED_FOR','HTTP_X_FORWARDED','HTTP_FORWARDED_FOR','HTTP_FORWARDED');
+		$remote = self::normalizeIpAddress($_SERVER['REMOTE_ADDR'] ?? (getenv('REMOTE_ADDR') ?: ''));
 
-		foreach ($environments as $key => $value)
+		if ($remote === '')
 		{
-			if (getenv($value))
+			return 'UNKNOWN';
+		}
+
+		if (!self::isPrivateOrLoopbackIp($remote))
+		{
+			return $remote;
+		}
+
+		$forwarded = self::visitorIpFromProxyHeaders();
+
+		return $forwarded !== '' ? $forwarded : $remote;
+	}
+
+	/**
+	 * @param   string  $ip
+	 *
+	 * @return  string
+	 */
+	private static function normalizeIpAddress($ip)
+	{
+		$ip = trim((string) $ip);
+
+		if ($ip === '')
+		{
+			return '';
+		}
+
+		// Strip surrounding brackets used for IPv6 literals.
+		if ($ip[0] === '[' && substr($ip, -1) === ']')
+		{
+			$ip = substr($ip, 1, -1);
+		}
+
+		return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '';
+	}
+
+	/**
+	 * @param   string  $ip
+	 *
+	 * @return  boolean
+	 */
+	private static function isPrivateOrLoopbackIp($ip)
+	{
+		if (!filter_var($ip, FILTER_VALIDATE_IP))
+		{
+			return false;
+		}
+
+		return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+	}
+
+	/**
+	 * @param   string  $name
+	 *
+	 * @return  string
+	 */
+	private static function requestHeaderValue($name)
+	{
+		if (!empty($_SERVER[$name]))
+		{
+			return trim((string) $_SERVER[$name]);
+		}
+
+		$value = getenv($name);
+
+		return $value ? trim((string) $value) : '';
+	}
+
+	/**
+	 * Read visitor IP from proxy headers. Call only when the peer is trusted.
+	 * Does not use Client-IP (easily spoofed / non-standard).
+	 *
+	 * @return  string
+	 */
+	private static function visitorIpFromProxyHeaders()
+	{
+		foreach (array('HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP') as $header)
+		{
+			$ip = self::normalizeIpAddress(self::requestHeaderValue($header));
+
+			if ($ip !== '')
 			{
-				$ipaddress = getenv($value);
-				break;
+				return $ip;
 			}
 		}
 
-		return $ipaddress;
+		foreach (array('HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED', 'HTTP_FORWARDED_FOR') as $header)
+		{
+			$value = self::requestHeaderValue($header);
+
+			if ($value === '')
+			{
+				continue;
+			}
+
+			$firstValid = '';
+
+			foreach (explode(',', $value) as $hop)
+			{
+				$ip = self::normalizeIpAddress($hop);
+
+				if ($ip === '')
+				{
+					continue;
+				}
+
+				if ($firstValid === '')
+				{
+					$firstValid = $ip;
+				}
+
+				if (!self::isPrivateOrLoopbackIp($ip))
+				{
+					return $ip;
+				}
+			}
+
+			if ($firstValid !== '')
+			{
+				return $firstValid;
+			}
+		}
+
+		$forwarded = self::requestHeaderValue('HTTP_FORWARDED');
+
+		if ($forwarded !== '' && preg_match('/for=(?:"?\[?)([0-9a-fA-F:.]+)(?:\]?"?)/i', $forwarded, $matches))
+		{
+			$ip = self::normalizeIpAddress($matches[1]);
+
+			if ($ip !== '')
+			{
+				return $ip;
+			}
+		}
+
+		return '';
 	}
 
 

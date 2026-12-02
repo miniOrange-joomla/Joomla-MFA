@@ -705,11 +705,6 @@ class Miniorange_TwofaControllerminiorange_Inline extends FormController
 
 		if (!$this->isMoTfaSuccessResponse($response))
 		{
-			if (is_object($response) && !empty($response->txId))
-			{
-				commonUtilitiesTfa::updateOptionOfUser($userId, 'transactionId', $response->txId);
-			}
-
 			$this->showInvalidMessage($response);
 
 			return;
@@ -775,6 +770,7 @@ class Miniorange_TwofaControllerminiorange_Inline extends FormController
 
 		$session = Factory::getSession();
 		$message = (is_object($response) && isset($response->message)) ? $response->message : Text::_('PLG_USER_CONSTANT_COMMON_MSG');
+
 		$session->set('mo_tfa_message', $message);
 		$session->set('mo_tfa_message_type', 'mo2f-message-error');
 		$this->setRedirect('index.php?option=com_miniorange_twofa&view=miniorange_twoFA');

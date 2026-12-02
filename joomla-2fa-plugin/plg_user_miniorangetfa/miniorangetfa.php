@@ -501,13 +501,15 @@ class PlgUserMiniorangetfa extends CMSPlugin
 		$session = Factory::getSession();
 		$tfaInfo = $session->get('tfa_verified');
 		$enableTfaDomain = isset($settings['enableTfaDomain']) ? (bool) $settings['enableTfaDomain'] : false;
+		$clientIp = commonUtilitiesTfa::get_client_ip();
+		$ipWhitelisted = commonUtilitiesTfa::doWeHaveAwhiteIp($clientIp, $settings);
 
 		// Check if TFA should be disabled based on role first
 		if (!$isCustomerRegistered
 			|| !isset($settings['tfa_enabled'])
 			|| $settings['tfa_enabled'] == 0
 			|| $this->roleBaseTfaDisabled($c_user->groups)
-			|| commonUtilitiesTfa::doWeHaveAwhiteIp(commonUtilitiesTfa::get_client_ip(), $settings))
+			|| $ipWhitelisted)
 		{
 			// Clear any existing TFA session data
 			$session->clear('steps');
@@ -664,11 +666,9 @@ class PlgUserMiniorangetfa extends CMSPlugin
 		$jLanguage->load('plg_user_miniorangetfa', JPATH_ADMINISTRATOR, 'en-GB', true, true);
 		$jLanguage->load('plg_system_updatenotification', JPATH_ADMINISTRATOR, null, true, false);
 
-		// Check user limit for all cases
 		if (empty($details['license_type']) || $details['license_type'] == '')
 		{
-			// Demo license - allow up to 1 user
-			if ($no_of_users >= 1)
+			if ($no_of_users >= 3)
 			{
 				if (is_null($details_of_motfa)
 					|| empty($details_of_motfa)
@@ -682,7 +682,6 @@ class PlgUserMiniorangetfa extends CMSPlugin
 		}
 		elseif ($no_of_users >= $details['no_of_users'] && $details['no_of_users'] != 0)
 		{
-			// Regular license user limit check
 			if (is_null($details_of_motfa)
 				|| empty($details_of_motfa)
 				|| $details_of_motfa['status_of_motfa'] != 'active')
@@ -744,7 +743,7 @@ class PlgUserMiniorangetfa extends CMSPlugin
 		if (!$isCustomerRegistered
 			|| !isset($settings['tfa_enabled'])
 			|| $settings['tfa_enabled'] == 0
-			|| commonUtilitiesTfa::doWeHaveAwhiteIp(commonUtilitiesTfa::get_client_ip(), $settings))
+			|| $ipWhitelisted)
 		{
 			// Dont invoke 2FA for this case
 			return true;

@@ -82,6 +82,9 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
 			{
 				$customButtons = '
                 <div style="margin-bottom: 10px;">
+                    <button type="button" class="btn-primary btn-login-2fa" style="display: block; width: 100%; text-align: center; padding: 10px;color: #fff; text-decoration: none; border-radius: 5px; font-size: 16px; margin-bottom: 8px;" onclick="loginWithTfa(this)">
+                        Login with 2FA
+                    </button>
                     <a href="javascript:void(0);" 
                     onclick="
                         var form = this.closest(\'form\');
@@ -96,12 +99,9 @@ class PlgSystemMiniorangetfaredirect extends CMSPlugin
                         this.style.display=\'none\';
                         document.querySelector(\'.btn-login-2fa\')?.classList.add(\'mo-hide\');
                     "                       
-                    class="btn-primary" style="display: block; width: 100%; text-align: center; padding: 10px;color: #fff; text-decoration: none; border-radius: 5px; font-size: 16px; margin-bottom: 8px;">
+                    class="btn-primary" style="display: block; width: 100%; text-align: center; padding: 10px;color: #fff; text-decoration: none; border-radius: 5px; font-size: 16px;">
                         Login with Password
                     </a>
-                    <button type="button" class="btn-primary btn-login-2fa" style="display: block; width: 100%; text-align: center; padding: 10px;color: #fff; text-decoration: none; border-radius: 5px; font-size: 16px;" onclick="loginWithTfa(this)">
-                        Login with 2FA
-                    </button>
                 </div>
                 <script>
                 function loginWithTfa(btn) {

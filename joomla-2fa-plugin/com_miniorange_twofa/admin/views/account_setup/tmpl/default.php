@@ -67,7 +67,7 @@ function moTfaCrownHtml($licenseTypeEmpty)
  */
 function moTfaIsLicenseExpired($details)
 {
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		return true;
 	}
@@ -278,11 +278,11 @@ $otp_transaction_count = $otpTransactionCount;
 
 <div class="container-fluid 2fa-container mo_2fa_border mo_boot_col-sm-12">
 	<div class="mo_boot_row mo_boot_p-2 mo_2fa_heading">
-		<div class="mo_boot_col-sm-6 mo_boot_text-light text-left">
+		<div class="mo_boot_col-sm-4 mo_boot_text-light text-left">
 			<h4><?php echo Text::_('COM_MINIORANGE_TWO_FACTOR_AUTHENTICATION'); ?></h4>
 		</div>
 
-		<div class="mo_boot_col-sm-6 mo_2fa_btns">
+		<div class="mo_boot_col-sm-8 mo_2fa_btns mo_tfa_header_btns">
 			<a href="<?php echo Uri::base() . 'index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=support' ?>" class="mo_boot_btn  mo_tfa_sup_btns">
 				<i class="fas fa-life-ring mo_btn_tfa_icon"></i>
 				<strong class="mo_btn_tfa_text"><?php echo Text::_('COM_MINIORANGE_SUPPORT_FEATURE'); ?></strong>
@@ -294,6 +294,10 @@ $otp_transaction_count = $otpTransactionCount;
 			&emsp;<a class="mo_boot_btn mo_tfa_sup_btns" href="<?php echo Uri::base() . 'index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=exportConfiguration' ?>">
 				<i class="fas fa-download mo_btn_tfa_icon"></i>
 				<strong class="mo_btn_tfa_text"><?php echo Text::_('COM_MINIORANGE_EXPORT_IMPORT'); ?></strong>
+			</a>
+			&emsp;<a class="mo_boot_btn mo_tfa_sup_btns" href="https://playground.miniorange.com/joomla.php" target="_blank" rel="noopener">
+				<i class="fas fa-flask mo_btn_tfa_icon"></i>
+				<strong class="mo_btn_tfa_text"><?php echo Text::_('COM_MINIORANGE_SANDBOX_HEADER_BTN'); ?></strong>
 			</a>
 		</div>
 	</div>
@@ -653,24 +657,32 @@ function loginTab($tab = 'register')
 	$user = Factory::getUser();
 	?>
 	<div class="mo_boot_row mo_boot_m-1">
-		<div class="container-fluid mo_boot_py-4 mo_boot_col-sm-12 ">
-			<div class="mo_boot_card mo_boot_my-2">
-				<div class="mo_boot_card-body">
-					<div class="mo_boot_col-sm-11 mo_boot_mt-3 mo_boot_mb-3">
-						<div class="mo_boot_alert mo_tfa_note" role="alert">
-							<strong><?php echo Text::_('COM_MINIORANGE_NOTE'); ?></strong> <?php echo Text::_('COM_MINIORANGE_LOGIN_NOTE'); ?> <strong><?php echo Text::_('COM_MINIORANGE_100_FREE'); ?></strong>, <?php echo Text::_('COM_MINIORANGE_LOGIN_NOTE_2'); ?>
+		<div class="container-fluid mo_boot_col-sm-12 ">
+					<div class="mo_boot_col-sm-12 mo_boot_mt-3 mo_tfa_sandbox_banner">
+						<div>
+							<span class="mo_tfa_sandbox_badge"><?php echo Text::_('COM_MINIORANGE_SANDBOX_NEW'); ?></span>
+							<strong><?php echo Text::_('COM_MINIORANGE_SANDBOX_TITLE'); ?></strong>
+							<ul class="mo_tfa_sandbox_points">
+								<li><span class="mo_tfa_sandbox_check">&#10003;</span><?php echo Text::_('COM_MINIORANGE_SANDBOX_UNLIMITED'); ?></li>
+								<li><span class="mo_tfa_sandbox_check">&#10003;</span><?php echo Text::_('COM_MINIORANGE_SANDBOX_FEATURES'); ?></li>
+								<li><span class="mo_tfa_sandbox_check">&#10003;</span><?php echo Text::_('COM_MINIORANGE_SANDBOX_READY'); ?></li>
+							</ul>
 						</div>
+						<a class="mo_tfa_sandbox_btn" href="https://playground.miniorange.com/joomla.php" target="_blank" rel="noopener"><?php echo Text::_('COM_MINIORANGE_SANDBOX_BTN'); ?></a>
 					</div>
 
-					<div class="mo_boot_col-sm-11 mo_boot_mt-3  mo_boot_text-center ">
+			<div class="mo_boot_card mo_boot_my-2 mo_tfa_login_card">
+				<div class="mo_boot_card-body">
+					<div class="mo_boot_col-sm-12 mo_boot_mt-3  mo_boot_text-center ">
 						<h3 id="mo_tfa_register_login"><?php echo Text::_('COM_MINIORANGE_LOGIN_MINI'); ?><span class="icon-mo_tfa_icon mo_tfa_mini_logo" aria-hidden="true"></span>range</h3>
 
 					</div>
 
-					<div class="mo_boot_col-sm-12 mo_boot_offset-2 mo_tfa_Login_panel">
+					<div class="mo_boot_row">
+					<div class="mo_boot_col-sm-8 mo_boot_offset-sm-2 mo_tfa_login_form_wrap">
 						<form name="f" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&tab-panel=setup_two_factor&task=setup_two_factor.register_login_customer'); ?>">
 
-							<div class="mo_boot_row mo_boot_mt-3 mo_boot_mx-4">
+							<div class="mo_boot_row mo_boot_mt-3">
 								<div class="mo_boot_col-sm-12 mo_tfa_fw">
 									<?php echo Text::_('COM_MINIORANGE_EMAIL'); ?>
 								</div>
@@ -679,7 +691,7 @@ function loginTab($tab = 'register')
 
 								</div>
 							</div>
-							<div class="mo_boot_row mo_tfa_fw mo_boot_mt-3 mo_boot_mx-4">
+							<div class="mo_boot_row mo_tfa_fw mo_boot_mt-3">
 								<div class="mo_boot_col-sm-12 ">
 									<?php echo Text::_('COM_MINIORANGE_PASSWORD'); ?>
 
@@ -691,20 +703,24 @@ function loginTab($tab = 'register')
 							<div class="mo_boot_row mo_boot_my-4 mo_tfa_login_desc justify-content-center">
 								<div class="mo_boot_col-sm-12 text-center">
 																		<input type="submit" name="register_or_login" class="mo_boot_btn mo_boot_btn-primary mo_otp_btns mo_boot_mr-3 " value="<?php echo Text::_('COM_MINIORANGE_VALLOGIN1'); ?>" />
-									<a class="mo_boot_btn mo_boot_btn-primary mo_otp_btns mo_boot_mr-3 "href="<?php echo commonUtilitiesTfa::getHostName(); ?>/moas/idp/resetpassword"target="_blank"><?php echo Text::_('COM_MINIORANGE_FORGOT_PASSWORD'); ?></a>
+									<a class="mo_boot_btn mo_boot_btn-primary mo_otp_btns mo_boot_mr-3 "href="https://portal.miniorange.com/forgotpassword"target="_blank"><?php echo Text::_('COM_MINIORANGE_FORGOT_PASSWORD'); ?></a>
 							   </div>
 							</div>
-							 <div class="mo_boot_row mo_boot_my-4 text-center mo_boot_p-0 mo_boot_m-0 mo_boot_d-flex mo_boot_flex-column align-items-center justify-content-center ">
-								<span class="forgot_phn mo_tfa_acc_option mo_tfa_white_dark">
-									<?php echo Text::_('COM_MINIORANGE_REGISTER_MINI'); ?>
-								</span>
-								<a class="mo_boot_btn mo_boot_btn-primary mo_otp_btns mo_boot_mr-3 "
-								href="https://www.miniorange.com/businessfreetrial"
-								target="_blank">
-								<u><?php echo Text::_('COM_MINIORANGE_CREATE_ACCOUNT'); ?></u>
-								</a>
-							</div>
 						</form>
+					</div>
+					</div>
+					<div class="mo_boot_row">
+						<div class="mo_boot_col-sm-10 mo_boot_offset-sm-1">
+							<div class="mo_boot_alert mo_tfa_note mo_boot_mt-3" role="alert">
+								<strong class="mo_tfa_note_title"><?php echo Text::_('COM_MINIORANGE_REGISTER_MINI'); ?></strong>
+								<span class="mo_tfa_note_body"><?php echo Text::_('COM_MINIORANGE_LOGIN_NOTE'); ?> <?php echo Text::_('COM_MINIORANGE_100_FREE'); ?></span>
+							</div>
+						</div>
+					</div>
+					<div class="mo_boot_row mo_boot_my-3 text-center">
+						<div class="mo_boot_col-sm-12">
+							<a class="mo_boot_btn mo_boot_btn-primary mo_otp_btns" href="https://www.miniorange.com/businessfreetrial" target="_blank"><?php echo Text::_('COM_MINIORANGE_CREATE_ACCOUNT'); ?></a>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -849,7 +865,7 @@ function welcomeCustomer($details)
 							</tr>
 							<tr>
 								<td><?php echo Text::_('COM_MINIORANGE_USERS_NO'); ?></td>      
-								<td><?php echo empty($details['license_plan']) ? 1 : $details['no_of_users']; ?></td>
+								<td><?php echo empty($details['license_plan']) ? 3 : $details['no_of_users']; ?></td>
 							</tr>
 							<tr>
 								<td><?php echo Text::_('COM_MINIORANGE_EMAIL_REMAIN'); ?></td>
@@ -903,8 +919,7 @@ function registerSettingsTab()
 
 	$licenseExpired = false;
 
-	// Check if license has expired based on 'supportExpiry'.
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -1101,8 +1116,7 @@ function get_country_code_dropdown()
 	$details = commonUtilitiesTfa::getCustomerDetails();
 	$licenseExpired = false;
 
-	// Check if license has expired based on 'supportExpiry'.
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -1184,8 +1198,7 @@ function __block_country_code()
 	$details = commonUtilitiesTfa::getCustomerDetails();
 	$licenseExpired = false;
 
-	// Check if license has expired based on 'supportExpiry'.
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -1245,7 +1258,7 @@ function _custom_email_messages()
 	$details = commonUtilitiesTfa::getCustomerDetails();
 	$licenseExpired = false;
 
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -1356,7 +1369,7 @@ function _custom_phone_messages()
 	$details = commonUtilitiesTfa::getCustomerDetails();
 	$licenseExpired = false;
 
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -1458,7 +1471,7 @@ function _custom_common_otp_messages(): void
 	$details = commonUtilitiesTfa::getCustomerDetails();
 	$licenseExpired = false;
 
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -1574,13 +1587,7 @@ function loginSettingsTab()
 		$featureDisable = 'disabled';
 	}
 
-	$licenseExpired = false;
-
-	// Skip license expiry check for demo accounts.
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
-	{
-		$licenseExpired = true;
-	}
+	$licenseExpired = moTfaIsLicenseExpired($details);
 
 	$disabled = 'disabled';
 	$active2FA = commonUtilitiesTfa::getActive2FAMethods();
@@ -1816,7 +1823,7 @@ function UserManagement()
 	$inlineDisabled = '';
 	$licenseExpired = false;
 
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -2009,7 +2016,7 @@ function popup()
 
 	$licenseExpired = false;
 
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -2266,26 +2273,12 @@ function support()
 				</div>
 			</details>
 			 <details class="mo_details">
-				<summary><?php echo Text::_('COM_MINIORANGE_TRIAL_DEMO_REQUEST'); ?></summary>
+				<summary><?php echo Text::_('COM_MINIORANGE_REQUEST_DEMO_OPTION'); ?></summary>
 				<br>
 				<div class="mo_boot_row mo_boot_m-2">
 					<div class="mo_boot_col-sm-12">
-						<div class="mo_boot_text-center mo_boot_mb-4">
-							<h4><?php echo Text::_('COM_MINIORANGE_TRIAL_DEMO_HEADING'); ?></h4>
-						</div>
 						<form name="f" class="mo_tfa_SupportForm" method="post" action="<?php echo Route::_('index.php?option=com_miniorange_twofa&tab-panel=setup_two_factor&task=setup_two_factor.requestTrial'); ?>">
-							<div class="mo_boot_row  mo_boot_mb-3">
-								<div class=" mo_boot_col-sm-3">
-									<strong><?php echo Text::_('COM_MINIORANGE_REQUEST_TYPE'); ?></strong><span class="mo_tfa_red">*</span>
-								</div>
-								<div class="mo_boot_col-sm-8">
-									<select id="request_type" name="request_type" class="mo_boot_form-control mo_boot_text-center mo_tfa_select_user" required>
-										<option disabled selected><?php echo Text::_('COM_MINIORANGE_SELECT_REQUEST_TYPE'); ?></option>
-										<option value="trial"><?php echo Text::_('COM_MINIORANGE_FREE_TRIAL_OPTION'); ?></option>
-										<option value="demo"><?php echo Text::_('COM_MINIORANGE_REQUEST_DEMO_OPTION'); ?></option>
-									</select>
-								</div>
-							</div>
+							<input type="hidden" name="request_type" value="demo">
 							<div class="mo_boot_row  mo_boot_mb-3">
 								<div class=" mo_boot_col-sm-3">
 									<strong><?php echo Text::_('COM_MINIORANGE_EMAIL'); ?></strong><span class="mo_tfa_red">*</span>
@@ -3713,8 +3706,7 @@ function advanceSettingsTab()
 	$details = commonUtilitiesTfa::getCustomerDetails();
 	$licenseExpired = false;
 
-	// Check if license has expired based on 'supportExpiry'.
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -4221,8 +4213,7 @@ function exportConfiguration()
 	$isCustomerRegistered = commonUtilitiesTfa::isCustomerRegistered();
 	$licenseExpired = false;
 
-	// Check if license has expired based on 'supportExpiry'.
-	if (!empty($details['license_type']) && !empty($details['supportExpiry']) && strtotime($details['supportExpiry']) < time())
+	if (!empty($details['license_type']) && !empty($details['licenseExpiry']) && strtotime($details['licenseExpiry']) < time())
 	{
 		$licenseExpired = true;
 	}
@@ -4233,33 +4224,33 @@ function exportConfiguration()
 	$uploadOnClick = $exportImportDisabled ? 'return false;' : 'document.getElementById(\'fileInput\').click();';
 
 	?>
-	<div class="container-fluid  mo_boot_m-0  mo_boot_p-0">
-		<div class="mo_boot_row mo_ldap_tab_theme  mo_boot_p-0">
-			<div class="export-configuration">
-				<?php echo moTfaRegisterMessageHtml(); ?>
-				<h3 class="mo_export_heading  mo_boot_pt-4"><?php echo Text::_('COM_MINIORANGE_EXPORT_CONFIGURATION'); ?></h3>
-				<p>
-					<?php echo Text::_('COM_MINIORANGE_EXPORT_CONFIGURATION_TEXT'); ?>
-				</p>
-				<form action="<?php echo Route::_('index.php?option=com_miniorange_twofa&task=setup_two_factor.exportConfiguration'); ?>" method="post">
-					<button type="submit" <?php echo $disabledAttr; ?> class="mo_boot_btn mo_export_blue_buttons mo_export_white_color <?php echo $disabledClass; ?>"><?php echo Text::_('COM_MINIORANGE_EXPORT_CONFIG'); ?></button>
-				</form>
-				<?php echo HTMLHelper::_('form.token'); ?>
-				<hr>
-				<h3 class="mo_export_heading  mo_boot_pt-4"><?php echo Text::_('COM_MINIORANGE_IMPORT_CONFIGURATION'); ?></h3>
-				<p>
-					<?php echo Text::_('COM_MINIORANGE_IMPORT_CONFIGURATION_TEXT'); ?>
-				</p>
-				<form action="index.php?option=com_miniorange_twofa&task=setup_two_factor.importConfiguration" method="post" enctype="multipart/form-data">
+	<div class="mo_boot_row mo_boot_p-3 export-configuration">
+		<div class="mo_boot_col-sm-12">
+			<?php echo moTfaRegisterMessageHtml(); ?>
+		</div>
+		<div class="mo_boot_col-sm-6 mo_boot_pt-4">
+			<h3 class="mo_export_heading"><?php echo Text::_('COM_MINIORANGE_EXPORT_CONFIGURATION'); ?></h3>
+			<p>
+				<?php echo Text::_('COM_MINIORANGE_EXPORT_CONFIGURATION_TEXT'); ?>
+			</p>
+			<form action="<?php echo Route::_('index.php?option=com_miniorange_twofa&task=setup_two_factor.exportConfiguration'); ?>" method="post">
+				<button type="submit" <?php echo $disabledAttr; ?> class="mo_boot_btn mo_export_blue_buttons mo_export_white_color <?php echo $disabledClass; ?>"><?php echo Text::_('COM_MINIORANGE_EXPORT_CONFIG'); ?></button>
+			</form>
+			<?php echo HTMLHelper::_('form.token'); ?>
+		</div>
+		<div class="mo_boot_col-sm-6 mo_boot_pt-4">
+			<h3 class="mo_export_heading"><?php echo Text::_('COM_MINIORANGE_IMPORT_CONFIGURATION'); ?></h3>
+			<p>
+				<?php echo Text::_('COM_MINIORANGE_IMPORT_CONFIGURATION_TEXT'); ?>
+			</p>
+			<form action="index.php?option=com_miniorange_twofa&task=setup_two_factor.importConfiguration" method="post" enctype="multipart/form-data">
 				<input type="file" id="fileInput" name="file" accept=".json" style="display: none;" onchange="displayFileName()" <?php echo $disabledAttr; ?>>
-				
-				<button type="button" class="mo_boot_btn mo_export_blue_buttons mo_export_white_color mo_boot_mr-3 mo_boot_mb-4 <?php echo $disabledClass; ?>" onclick="<?php echo $uploadOnClick; ?>" <?php echo $disabledAttr; ?> >
+				<button type="button" class="mo_boot_btn mo_export_blue_buttons mo_export_white_color mo_boot_mr-3 mo_boot_mb-4 <?php echo $disabledClass; ?>" onclick="<?php echo $uploadOnClick; ?>" <?php echo $disabledAttr; ?>>
 					<i class="fas fa-upload mo_boot_p-1"></i>
 				</button>
 				<span class="file-name" id="fileName"></span>
-				<button type="submit" class="mo_boot_btn mo_export_blue_buttons mo_export_white_color  mo_boot_mb-4 <?php echo $disabledClass; ?>" <?php echo $disabledAttr; ?>><?php echo Text::_('COM_MINIORANGE_IMPORT_CONFIG'); ?></button>
-				</form>
-			</div>
+				<button type="submit" class="mo_boot_btn mo_export_blue_buttons mo_export_white_color mo_boot_mb-4 <?php echo $disabledClass; ?>" <?php echo $disabledAttr; ?>><?php echo Text::_('COM_MINIORANGE_IMPORT_CONFIG'); ?></button>
+			</form>
 		</div>
 	</div>
 	<?php

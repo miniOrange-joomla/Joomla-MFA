@@ -1820,7 +1820,6 @@ class Miniorange_TwofaControllersetup_Two_Factor extends FormController
 		}
 
 		$tableNames = [
-			'#__miniorange_tfa_customer_details',
 			'#__miniorange_tfa_settings',
 			'#__miniorange_tfa_users',
 			'#__miniorange_rba_device',
@@ -2280,21 +2279,52 @@ class Miniorange_TwofaControllersetup_Two_Factor extends FormController
 			return;
 		}
 
-		if (isset($_FILES['file']) && $_FILES['file']['error'] === UPLOAD_ERR_OK)
+		$file = $app->input->files->get('file', null, 'raw');
+
+		if (empty($file['tmp_name']) || (int) $file['error'] !== UPLOAD_ERR_OK)
 		{
-			$uploadedFile = $_FILES['file']['tmp_name'];
-			$this->processImportFile($uploadedFile);
-		}
-		else
-		{
-			$app->enqueueMessage('File upload failed or no file was selected.', 'error');
+			$app->enqueueMessage(Text::_('COM_MINIORANGE_FILE_UPLOAD_FAILED'), 'error');
 			$this->setRedirect('index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=exportConfiguration', false);
+
+			return;
 		}
+
+		$uploadedFile = $file['tmp_name'];
+
+		if (!is_uploaded_file($uploadedFile))
+		{
+			$app->enqueueMessage(Text::_('COM_MINIORANGE_FILE_UPLOAD_FAILED'), 'error');
+			$this->setRedirect('index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=exportConfiguration', false);
+
+			return;
+		}
+
+		$extension = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+
+		if ('json' !== $extension)
+		{
+			$app->enqueueMessage(Text::_('COM_MINIORANGE_FILE_UPLOAD_FAILED'), 'error');
+			$this->setRedirect('index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=exportConfiguration', false);
+
+			return;
+		}
+
+		$this->processImportFile($uploadedFile);
 	}
 
 	public function processImportFile($uploadedFile)
 	{
-		$jsonContent = file_get_contents($uploadedFile);
+		$realPath = realpath($uploadedFile);
+
+		if (false === $realPath || !is_file($realPath) || !$this->isAllowedImportPath($realPath))
+		{
+			Factory::getApplication()->enqueueMessage(Text::_('COM_MINIORANGE_FILE_UPLOAD_FAILED'), 'error');
+			$this->setRedirect('index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=exportConfiguration', false);
+
+			return;
+		}
+
+		$jsonContent = file_get_contents($realPath);
 
 		$jsonData = json_decode($jsonContent, true);
 
@@ -2306,6 +2336,11 @@ class Miniorange_TwofaControllersetup_Two_Factor extends FormController
 
 		foreach ($jsonData as $tableName => $data)
 		{
+			if (strpos($tableName, 'miniorange_tfa_customer_details') !== false)
+			{
+				continue;
+			}
+
 			// Skip the table if it contains the message "This table is empty.".
 			if (isset($data['message']) && $data['message'] === 'This table is empty.')
 			{
@@ -2316,6 +2351,41 @@ class Miniorange_TwofaControllersetup_Two_Factor extends FormController
 		}
 
 		$this->setRedirect('index.php?option=com_miniorange_twofa&view=account_setup&tab-panel=exportConfiguration', Text::_('COM_MINIORANGE_DATA_IMPORTED_SUCCESSFULLY'), 'message');
+	}
+
+	private function isAllowedImportPath($realPath)
+	{
+		$allowedDirs = [];
+		$uploadTmpDir = ini_get('upload_tmp_dir');
+
+		if (!empty($uploadTmpDir))
+		{
+			$resolvedUploadDir = realpath($uploadTmpDir);
+
+			if (false !== $resolvedUploadDir)
+			{
+				$allowedDirs[] = $resolvedUploadDir;
+			}
+		}
+
+		$sysTmpDir = realpath(sys_get_temp_dir());
+
+		if (false !== $sysTmpDir)
+		{
+			$allowedDirs[] = $sysTmpDir;
+		}
+
+		foreach ($allowedDirs as $allowedDir)
+		{
+			$prefix = rtrim($allowedDir, "\\/") . DIRECTORY_SEPARATOR;
+
+			if (0 === stripos($realPath, $prefix))
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	public function importTableData($tableName, $data)
